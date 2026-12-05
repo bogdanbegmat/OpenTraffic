@@ -1,5 +1,4 @@
 /build*/
-/dist/
 /out/
 /local/
 /.vs/
@@ -18,3 +17,9 @@ __pycache__/
 *.log
 *.max
 *.abc
+
+/dist/*
+!/dist/dlo/
+/dist/dlo/**
+!/dist/dlo/[0-9][0-9][0-9][0-9]/
+!/dist/dlo/[0-9][0-9][0-9][0-9]/CityTraffic.dlo

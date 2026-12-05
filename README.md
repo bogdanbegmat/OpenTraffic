@@ -4,7 +4,7 @@ OpenTraffic is a native traffic authoring and simulation plug-in for Autodesk 3d
 
 ## Install
 
-Download the ZIP for your Max year from the repository's **Releases** page. Close Max and copy the contained `CityTraffic.dlo` into that version's `Plugins` folder. Use one copy of the plug-in per Max installation. Open **CityTraffic2** from the **Utilities** panel. The module filename, utility name, and scene class IDs retain their CityTraffic 2 names for compatibility.
+Choose the tested `CityTraffic.dlo` for your Max year from [dist/dlo](dist/dlo) or download the matching ZIP from the repository's **Releases** page. Close Max and copy the DLO into that version's `Plugins` folder. Use one copy of the plug-in per Max installation. Open **CityTraffic2** from the **Utilities** panel. The module filename, utility name, and scene class IDs retain their CityTraffic 2 names for compatibility.
 
 ## Create and simulate traffic
 
@@ -43,7 +43,7 @@ Set the project version and supported Max releases in [release.json](release.jso
 
 With Git and Python 3.10 or later installed, commit the release source and run `py -3 tools/release.py`. The command runs the standalone tests and the Max authoring and bake tests for each target, then writes one ZIP per year plus `SHA256SUMS.txt` and `manifest.json` in `dist/v<version>`.
 
-Push the source commit and its version tag. Attach the files from `dist/v<version>` to the [GitHub release for that tag](https://docs.github.com/en/repositories/releasing-projects-on-github/about-releases). The manifest identifies the exact commit used for the builds.
+Copy each verified DLO from its ZIP to `dist/dlo/<year>/CityTraffic.dlo` and commit the updated binaries. The ZIPs, checksums, and manifest in `dist/v<version>` are generated release assets. Attach them to the [GitHub release](https://docs.github.com/en/repositories/releasing-projects-on-github/about-releases) for the version tag. The manifest identifies the exact source commit used for the builds.
 
 ## License
 

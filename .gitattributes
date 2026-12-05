@@ -4,3 +4,4 @@
 *.hpp text
 *.rc text
 *.py text
+*.dlo binary
