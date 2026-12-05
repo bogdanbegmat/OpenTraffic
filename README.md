@@ -47,4 +47,4 @@ Copy the verified DLOs to `dist/dlo/` and commit the updated binaries. Attach th
 
 ## License
 
-The OpenTraffic source is available under the [Zero-Clause BSD license](LICENSE).
+OpenTraffic on `main` uses the [MIT License](LICENSE). New DLOs include the license text in their Windows resources. The v1.2.7 downloads were released under the [Zero-Clause BSD license](https://github.com/bogdanbegmat/OpenTraffic/blob/v1.2.7/LICENSE).
