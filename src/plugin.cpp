@@ -2,11 +2,12 @@
 #include "classes.h"
 #include "scene.h"
 #include "resources.h"
+#include "opentraffic_version.h"
 #include <custcont.h>
 #include <utilapi.h>
 #include <limits>
 
-static_assert(MAX_RELEASE==29000,"OpenTraffic requires the 3ds Max 2027 SDK.");
+static_assert(MAX_RELEASE == OPENTRAFFIC_MAX_RELEASE, "The SDK does not match OPENTRAFFIC_MAX_YEAR.");
 
 namespace {
 HINSTANCE module;
@@ -166,7 +167,7 @@ BOOL WINAPI DllMain(HINSTANCE dll, DWORD reason, LPVOID) {
     return TRUE;
 }
 #define EXPORT extern "C" __declspec(dllexport)
-EXPORT const MCHAR* LibDescription() { return L"OpenTraffic for 3ds Max 2027"; }
+EXPORT const MCHAR* LibDescription() { return OPENTRAFFIC_DESCRIPTION_WIDE; }
 EXPORT ULONG LibVersion() { return VERSION_3DSMAX; }
 EXPORT int LibNumberClasses() { return ct::ClassCount()+1; }
 EXPORT ClassDesc* LibClassDesc(int i) {

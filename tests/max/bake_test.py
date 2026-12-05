@@ -1,4 +1,4 @@
-"""Verify the standalone DLO's bake on a disposable scene in Max 2027."""
+"""Verify the native DLO's bake on a disposable scene."""
 import ctypes
 import json
 import math
@@ -12,7 +12,7 @@ import pymxs
 from pymxs import runtime as rt
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from fixtures import diff, make_spline, make_vehicle, matrix
+from fixtures import diff, make_spline, make_vehicle, matrix, verify_loaded_plugin
 
 out = Path(os.environ["CT_PROOF"])
 report = {}
@@ -111,8 +111,7 @@ def bake_proof():
     lib.ctStatus.restype = ctypes.c_wchar_p
     lib.ctTrace.argtypes = [ctypes.c_int] * 3 + [ctypes.c_uint]
     lib.ctBake.argtypes = [ctypes.c_int] * 5 + [ctypes.c_wchar_p]
-    report["max_version"] = list(rt.maxVersion())
-    assert report["max_version"][0] == 29000
+    verify_loaded_plugin(lib, dll, report)
     rt.units.SystemType = rt.Name("centimeters")
     rt.units.SystemScale = 1
     rt.frameRate = 25

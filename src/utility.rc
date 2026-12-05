@@ -1,9 +1,10 @@
 #include <windows.h>
 #include "resources.h"
+#include "opentraffic_version.h"
 
 1 VERSIONINFO
-FILEVERSION 1,2,6,0
-PRODUCTVERSION 1,2,6,0
+FILEVERSION OPENTRAFFIC_FILE_VERSION
+PRODUCTVERSION OPENTRAFFIC_FILE_VERSION
 FILEFLAGSMASK 0x3fL
 FILEFLAGS 0x0L
 FILEOS VOS_NT_WINDOWS32
@@ -13,11 +14,11 @@ BEGIN
     BEGIN
         BLOCK "040904B0"
         BEGIN
-            VALUE "FileDescription", "OpenTraffic for Autodesk 3ds Max 2027\0"
-            VALUE "FileVersion", "1.2.6\0"
+            VALUE "FileDescription", OPENTRAFFIC_DESCRIPTION "\0"
+            VALUE "FileVersion", OPENTRAFFIC_VERSION_TEXT "\0"
             VALUE "OriginalFilename", "CityTraffic.dlo\0"
             VALUE "ProductName", "OpenTraffic\0"
-            VALUE "ProductVersion", "1.2.6\0"
+            VALUE "ProductVersion", OPENTRAFFIC_VERSION_TEXT "\0"
         END
     END
     BLOCK "VarFileInfo"

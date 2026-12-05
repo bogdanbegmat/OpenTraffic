@@ -15,7 +15,7 @@ def stage(label):
     report['stage']=label
     save()
 sys.path.insert(0,str(Path(__file__).resolve().parent))
-from fixtures import matrix,diff,make_spline,make_vehicle
+from fixtures import matrix,diff,make_spline,make_vehicle,verify_loaded_plugin
 def status():return lib.ctStatus()
 def success(result):assert result>0, status()
 try:
@@ -26,11 +26,9 @@ try:
     lib.ctStatus.restype=ctypes.c_wchar_p
     lib.ctCopy.argtypes=[ctypes.c_int,ctypes.c_int,ctypes.c_double]
     lib.ctTrace.argtypes=[ctypes.c_int]*3+[ctypes.c_uint]
-    report['max_version']=list(rt.maxVersion())
-    report['citytraffic_dlo']=str(dll)
+    verify_loaded_plugin(lib,dll,report)
     report['plugin_files']=[p.name for p in dll.parent.iterdir()] if 'CT_INSTALLED' not in os.environ else [dll.name]
     report['registered']={x:str(getattr(rt,x).classID) for x in ('CityTraffic_Road','CityTraffic_Cross','Vehicle','BusStop','Parking','StopLine','Obstacle','SpeedLimiter','TrafficLight','CityTraffic2Matrix3Controller','CityTraffic2')}
-    assert report['max_version'][0]==29000
     rt.units.SystemType=rt.Name('centimeters')
     rt.units.SystemScale=1
     rt.frameRate=25
@@ -165,7 +163,7 @@ try:
         kernel.GetModuleFileNameW(wt.HMODULE(h),path,2048)
         names.append(path.value)
     report['citytraffic_modules']=[p for p in names if 'citytraffic' in Path(p).name.lower()]
-    assert len(report['citytraffic_modules'])==1 and not any('3ds max 2025' in p.lower() for p in names)
+    assert len(report['citytraffic_modules'])==1
     stage('terrain and timed signal')
     sys.path.insert(0,str(Path(__file__).resolve().parent))
     import terrain

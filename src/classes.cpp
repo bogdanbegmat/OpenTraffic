@@ -521,7 +521,7 @@ public:
     const MCHAR* GetObjectName(bool) const override { return Name(); }
     Class_ID InputType() override { return Class_ID(GENERIC_SHAPE_CLASS_ID, 0); }
     ChannelMask ChannelsUsed() override { return GEOM_CHANNEL | TOPO_CHANNEL; }
-    ChannelMask ChannelsChanged() override { return NO_CHANNEL; }
+    ChannelMask ChannelsChanged() override { return {}; }
     void ModifyObject(TimeValue, ModContext&, ObjectState*, INode*) override {}
     CreateMouseCallBack* GetCreateMouseCallBack() override { return nullptr; }
     Interval LocalValidity(TimeValue) override { return FOREVER; }

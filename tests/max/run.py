@@ -1,6 +1,7 @@
-"""Run a synthetic scene test in a disposable 3ds Max 2027 profile."""
+"""Run a synthetic scene test in a disposable 3ds Max profile."""
 
 import argparse
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -10,20 +11,28 @@ import tempfile
 
 
 def main():
+    spec = Path(__file__).resolve().parents[2] / "release.json"
+    targets = json.loads(spec.read_text(encoding="utf-8"))["max"]
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("plugin", type=Path)
     parser.add_argument("case", choices=("fresh", "bake_test"))
-    parser.add_argument(
-        "--max-home", type=Path,
-        default=Path(os.environ.get("ProgramFiles", r"C:\Program Files")) / "Autodesk" / "3ds Max 2027",
-    )
+    parser.add_argument("--max-year", choices=sorted(targets), required=True)
+    parser.add_argument("--max-home", type=Path)
+    parser.add_argument("--output", type=Path)
     args = parser.parse_args()
-    exe = args.max_home / "3dsmax.exe"
+    host = args.max_home or (
+        Path(os.environ.get("ProgramFiles", r"C:\Program Files")) / "Autodesk" / f"3ds Max {args.max_year}"
+    )
+    exe = host.resolve() / "3dsmax.exe"
     if not exe.is_file() or not args.plugin.is_file():
-        parser.error("Pass a built CityTraffic.dlo and the location of 3ds Max 2027.")
+        parser.error(f"Pass a built CityTraffic.dlo and the location of 3ds Max {args.max_year}.")
 
     script = Path(__file__).with_name(f"{args.case}.py").resolve()
-    work = Path(tempfile.mkdtemp(prefix=f"opentraffic-{args.case}-"))
+    if args.output:
+        work = args.output.resolve()
+        work.mkdir(parents=True)
+    else:
+        work = Path(tempfile.mkdtemp(prefix=f"opentraffic-{args.max_year}-{args.case}-"))
     env = {
         key: value for key, value in os.environ.items()
         if not key.upper().startswith(("ADSK_3DSMAX_", "CT_", "CUUB_", "QT_"))
@@ -46,11 +55,13 @@ def main():
         env[key] = str(folder)
 
     env["CT_PROOF"] = str(work)
+    env["CT_MAX_RELEASE"] = str(targets[args.max_year])
     env["PYTHONDONTWRITEBYTECODE"] = "1"
     if args.case == "bake_test":
         env["CT_BAKE_IDLE"] = "1"
     plugin_dir = work / "plugins"
-    shutil.copy2(args.plugin, plugin_dir / "CityTraffic.dlo")
+    plugin = plugin_dir / "CityTraffic.dlo"
+    shutil.copy2(args.plugin, plugin)
     ini = work / "plugins.ini"
     ini.write_text(f"[Directories]\nOpenTraffic={plugin_dir}\\\n[Help]\n", encoding="utf-8")
 
@@ -84,7 +95,12 @@ def main():
     if not receipt.is_file():
         raise SystemExit(f"Max exited with code {result.returncode} before writing {receipt}")
     report = json.loads(receipt.read_text(encoding="utf-8"))
-    if result.returncode or report.get("success") is not True:
+    if (
+        result.returncode or report.get("success") is not True
+        or report["max_version"][0] != targets[args.max_year]
+        or Path(report["loaded_dlo"]).resolve() != plugin.resolve()
+        or report["dlo_sha256"] != hashlib.sha256(args.plugin.read_bytes()).hexdigest()
+    ):
         raise SystemExit(f"Test failed. See {receipt}")
     print(f"{args.case}: passed")
 

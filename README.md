@@ -1,10 +1,10 @@
 # OpenTraffic
 
-OpenTraffic is a native traffic authoring and simulation plug-in for Autodesk 3ds Max 2027. Build roads from splines, set up four- or six-wheel vehicles, add traffic controls, and trace or bake the animation in Max 2027. It also opens CityTraffic 2 scenes and plays back their saved motion.
+OpenTraffic is a native traffic authoring and simulation plug-in for Autodesk 3ds Max 2025 and 2027. Build roads from splines, set up four- or six-wheel vehicles, add traffic controls, and trace or bake the animation in Max. It also opens CityTraffic 2 scenes and plays back their saved motion.
 
 ## Install
 
-Copy the built `CityTraffic.dlo` into the Max 2027 `Plugins` folder while Max is closed. Use one copy of the plug-in per Max installation. Open **CityTraffic2** from the **Utilities** panel. The module filename, utility name, and scene class IDs retain their CityTraffic 2 names for compatibility.
+Download the ZIP for your Max year from the repository's **Releases** page. Close Max and copy the contained `CityTraffic.dlo` into that version's `Plugins` folder. Use one copy of the plug-in per Max installation. Open **CityTraffic2** from the **Utilities** panel. The module filename, utility name, and scene class IDs retain their CityTraffic 2 names for compatibility.
 
 ## Create and simulate traffic
 
@@ -17,25 +17,34 @@ Save a working copy before tracing an old scene. A fresh Trace replaces the moti
 
 ## Build from source
 
-Use Windows x64, Visual Studio 2022 with **Desktop development with C++**, CMake 3.24 or newer, and the Autodesk 3ds Max 2027 SDK installed separately.
+Use Windows x64, Visual Studio 2022 with **Desktop development with C++**, CMake 3.24 or newer, and the Autodesk SDK for the Max year you are building. See the [Autodesk SDK requirements](https://help.autodesk.com/cloudhelp/2027/ENU/MAXDEV-Developer/files/about_the_3ds_max_sdk/sdk_requirements.html).
 
 ```powershell
-cmake -S . -B build -G "Visual Studio 17 2022" -A x64 "-DMAXSDK=C:/Program Files/Autodesk/3ds Max 2027 SDK/maxsdk"
-cmake --build build --config Release
+$year = 2027
+cmake -S . -B "build/max$year" -G "Visual Studio 17 2022" -A x64 "-DOPENTRAFFIC_MAX_YEAR=$year" "-DMAXSDK=C:/Program Files/Autodesk/3ds Max $year SDK/maxsdk"
+cmake --build "build/max$year" --config Release
 ```
 
-The plug-in is at `build/Release/CityTraffic.dlo`.
+The 2027 example produces `build/max2027/Release/CityTraffic.dlo`. Set `$year` to `2025` for the other build.
 
 ## Test
 
 ```powershell
-ctest --test-dir build -C Release --output-on-failure
-py -3 tests/max/run.py build/Release/CityTraffic.dlo fresh
-py -3 tests/max/run.py build/Release/CityTraffic.dlo bake_test
+ctest --test-dir "build/max$year" -C Release --output-on-failure
+py -3 tests/max/run.py "build/max$year/Release/CityTraffic.dlo" fresh --max-year $year
+py -3 tests/max/run.py "build/max$year/Release/CityTraffic.dlo" bake_test --max-year $year
 ```
 
 The C++ tests cover driving, vehicle stops, and the motion cache. To build just those tests without the 3ds Max SDK, configure with `-DOPENTRAFFIC_BUILD_PLUGIN=OFF` in a separate build directory. The Max tests create their own scenes under a disposable profile and print where to find their logs and measurements.
 
-## Project status
+## Prepare a release
+
+Set the project version and supported Max releases in [release.json](release.json). To add a Max year, enter the year and its SDK `MAX_RELEASE` value, then install the matching Max and SDK. The build rejects SDKs for a different year.
+
+With Git and Python 3.10 or later installed, commit the release source and run `py -3 tools/release.py`. The command runs the standalone tests and the Max authoring and bake tests for each target, then writes one ZIP per year plus `SHA256SUMS.txt` and `manifest.json` in `dist/v<version>`.
+
+Push the source commit and its version tag. Attach the files from `dist/v<version>` to the [GitHub release for that tag](https://docs.github.com/en/repositories/releasing-projects-on-github/about-releases). The manifest identifies the exact commit used for the builds.
+
+## License
 
 The OpenTraffic source is available under the [Zero-Clause BSD license](LICENSE).
