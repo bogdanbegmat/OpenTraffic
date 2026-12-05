@@ -1,0 +1,74 @@
+#include <windows.h>
+#include "resources.h"
+
+1 VERSIONINFO
+FILEVERSION 1,2,6,0
+PRODUCTVERSION 1,2,6,0
+FILEFLAGSMASK 0x3fL
+FILEFLAGS 0x0L
+FILEOS VOS_NT_WINDOWS32
+FILETYPE VFT_DLL
+BEGIN
+    BLOCK "StringFileInfo"
+    BEGIN
+        BLOCK "040904B0"
+        BEGIN
+            VALUE "FileDescription", "OpenTraffic for Autodesk 3ds Max 2027\0"
+            VALUE "FileVersion", "1.2.6\0"
+            VALUE "OriginalFilename", "CityTraffic.dlo\0"
+            VALUE "ProductName", "OpenTraffic\0"
+            VALUE "ProductVersion", "1.2.6\0"
+        END
+    END
+    BLOCK "VarFileInfo"
+    BEGIN
+        VALUE "Translation", 0x409, 1200
+    END
+END
+
+IDD_SETUP DIALOGEX 0,0,132,81
+STYLE WS_CHILD | WS_VISIBLE | DS_SETFONT | DS_CONTROL
+FONT 8,"MS Shell Dlg"
+BEGIN
+    GROUPBOX "Vehicle class", -1,3,1,126,26
+    CONTROL "Car", IDC_CAR, "Button", BS_AUTORADIOBUTTON | WS_GROUP | WS_TABSTOP, 8,12,34,11
+    CONTROL "Bus", IDC_BUS, "Button", BS_AUTORADIOBUTTON, 45,12,35,11
+    CONTROL "Truck", IDC_TRUCK, "Button", BS_AUTORADIOBUTTON, 86,12,40,11
+    LTEXT "Body forward axis  +Y", -1,7,33,119,10
+    LTEXT "Wheel +X axes point outward.", -1,7,45,119,10
+    CONTROL "Set Up", IDC_SETUP, "CustButton", WS_TABSTOP, 7,60,119,16
+END
+
+IDD_COPY DIALOGEX 0,0,132,84
+STYLE WS_CHILD | WS_VISIBLE | DS_SETFONT | DS_CONTROL
+FONT 8,"MS Shell Dlg"
+BEGIN
+    LTEXT "Select a vehicle rig.", -1,7,3,118,10
+    LTEXT "Copies", -1,7,17,60,10
+    CONTROL "", IDC_COUNT, "CustEdit", WS_TABSTOP | ES_AUTOHSCROLL, 73,16,46,11
+    CONTROL "", IDC_COUNT_SPIN, "SpinnerControl", 0,119,16,7,11
+    GROUPBOX "Direction", -1,3,30,126,29
+    CONTROL "Left", IDC_LEFT, "Button", BS_AUTORADIOBUTTON | WS_GROUP | WS_TABSTOP, 7,42,26,11
+    CONTROL "Right", IDC_RIGHT, "Button", BS_AUTORADIOBUTTON, 35,42,30,11
+    CONTROL "Up", IDC_FORWARD, "Button", BS_AUTORADIOBUTTON, 67,42,23,11
+    CONTROL "Down", IDC_BACK, "Button", BS_AUTORADIOBUTTON, 92,42,34,11
+    CONTROL "Do Copy", IDC_COPY, "CustButton", WS_TABSTOP, 7,63,119,16
+END
+
+IDD_SIM DIALOGEX 0,0,132,102
+STYLE WS_CHILD | WS_VISIBLE | DS_SETFONT | DS_CONTROL
+FONT 8,"MS Shell Dlg"
+BEGIN
+    LTEXT "", IDC_STATUS,7,0,65,17
+    CONTROL "Reset", IDC_RESET, "CustButton", WS_TABSTOP, 75,3,51,13
+    GROUPBOX "Trace range", -1,3,18,126,41
+    LTEXT "Start time", -1,7,31,60,10
+    CONTROL "", IDC_START, "CustEdit", WS_TABSTOP | ES_AUTOHSCROLL, 73,30,46,11
+    CONTROL "", IDC_START_SPIN, "SpinnerControl", 0,119,30,7,11
+    LTEXT "End time", -1,7,44,60,10
+    CONTROL "", IDC_END, "CustEdit", WS_TABSTOP | ES_AUTOHSCROLL, 73,43,46,11
+    CONTROL "", IDC_END_SPIN, "SpinnerControl", 0,119,43,7,11
+    LTEXT "Surface", -1,7,66,33,10
+    CONTROL "Pick surface", IDC_SURFACE, "CustButton", WS_TABSTOP, 40,62,86,15
+    CONTROL "Trace", IDC_TRACE, "CustButton", WS_TABSTOP, 7,81,119,16
+END

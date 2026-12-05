@@ -1,0 +1,23 @@
+#pragma once
+#define IDD_SETUP 101
+#define IDD_COPY 102
+#define IDD_SIM 103
+#define IDC_CAR 1001
+#define IDC_BUS 1002
+#define IDC_TRUCK 1003
+#define IDC_SETUP 1004
+#define IDC_LEFT 1010
+#define IDC_RIGHT 1011
+#define IDC_FORWARD 1012
+#define IDC_BACK 1013
+#define IDC_COUNT 1014
+#define IDC_COUNT_SPIN 1015
+#define IDC_COPY 1016
+#define IDC_SURFACE 1020
+#define IDC_START 1021
+#define IDC_START_SPIN 1022
+#define IDC_END 1023
+#define IDC_END_SPIN 1024
+#define IDC_TRACE 1025
+#define IDC_RESET 1026
+#define IDC_STATUS 1027

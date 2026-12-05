@@ -1,0 +1,180 @@
+#include <windows.h>
+#include "class_resources.h"
+#pragma code_page(65001)
+
+#define CT_STYLE STYLE DS_SETFONT | DS_CONTROL | WS_CHILD | WS_VISIBLE
+#define CT_FONT FONT 8, "MS Shell Dlg"
+#define CT_NUMBER(title, field, y) \
+    LTEXT title, -1, 7, y+1, 65, 10 \
+    CONTROL "", field, "CustEdit", WS_TABSTOP | ES_AUTOHSCROLL, 73, y, 46, 11 \
+    CONTROL "", field+1, "SpinnerControl", 0, 119, y, 7, 11
+#define CT_CHECK(title, field, x, y, width) \
+    CONTROL title, field, "Button", BS_AUTOCHECKBOX | WS_TABSTOP, x, y, width, 11
+#define CT_RADIO(title, field, x, y, width, style) \
+    CONTROL title, field, "Button", BS_AUTORADIOBUTTON | style, x, y, width, 11
+#define CT_DIMENSIONS \
+    CT_NUMBER("Length", CTF_LENGTH, 3) \
+    CT_NUMBER("Width", CTF_WIDTH, 16)
+
+CTD_ROAD DIALOGEX 0, 0, 132, 119
+CT_STYLE
+CT_FONT
+BEGIN
+    CT_NUMBER("Centreline offset", CTF_SHIFT, 3)
+    CT_NUMBER("Lane width", CTF_LANE_WIDTH, 16)
+    CT_NUMBER("Forward lanes", CTF_FORWARD, 32)
+    CT_NUMBER("Backward lanes", CTF_BACKWARD, 45)
+    CT_CHECK("Reverse direction", CTF_REVERSE, 7, 60, 113)
+    CT_NUMBER("Speed (km/h)", CTF_SPEED, 74)
+    GROUPBOX "Vehicle access", -1, 3, 89, 126, 27
+    CT_CHECK("Cars", CTF_CARS, 8, 100, 34)
+    CT_CHECK("Buses", CTF_BUSES, 45, 100, 38)
+    CT_CHECK("Trucks", CTF_TRUCKS, 87, 100, 39)
+END
+
+CTD_CROSS DIALOGEX 0, 0, 132, 42
+CT_STYLE
+CT_FONT
+BEGIN
+    CT_CHECK("Allow left turns", CTF_LEFT, 7, 3, 60)
+    CT_CHECK("Allow right turns", CTF_RIGHT, 69, 3, 61)
+    CT_NUMBER("Speed (km/h)", CTF_SPEED, 22)
+END
+
+CTD_VEHICLE DIALOGEX 0, 0, 132, 162
+CT_STYLE
+CT_FONT
+BEGIN
+    GROUPBOX "Dimensions", -1, 3, 1, 126, 49
+    CT_NUMBER("Length", CTF_LENGTH, 12)
+    CT_NUMBER("Width", CTF_WIDTH, 24)
+    CT_NUMBER("Height", CTF_HEIGHT, 36)
+    GROUPBOX "Driving", -1, 3, 52, 126, 78
+    CT_NUMBER("Accel. (m/s²)", CTF_ACCEL, 64)
+    CT_NUMBER("Maneuver (km/h)", CTF_MANEUVER, 76)
+    CT_NUMBER("Max speed (km/h)", CTF_SPEED, 88)
+    CT_NUMBER("Suspension rigidity", CTF_RIGIDITY, 100)
+    CT_NUMBER("Stop time (s)", CTF_DWELL, 114)
+    GROUPBOX "Vehicle class", -1, 3, 132, 126, 26
+    CT_RADIO("Car", CTF_TYPE_CAR, 8, 143, 34, WS_GROUP | WS_TABSTOP)
+    CT_RADIO("Bus", CTF_TYPE_BUS, 45, 143, 35, 0)
+    CT_RADIO("Truck", CTF_TYPE_TRUCK, 86, 143, 40, 0)
+END
+
+CTD_BUS_STOP DIALOGEX 0, 0, 132, 46
+CT_STYLE
+CT_FONT
+BEGIN
+    CT_DIMENSIONS
+    CT_CHECK("Reverse direction", CTF_REVERSE, 7, 31, 114)
+END
+
+CTD_PARKING DIALOGEX 0, 0, 132, 46
+CT_STYLE
+CT_FONT
+BEGIN
+    CT_DIMENSIONS
+    CT_NUMBER("Access angle", CTF_ANGLE, 31)
+END
+
+CTD_STOP_LINE DIALOGEX 0, 0, 132, 31
+CT_STYLE
+CT_FONT
+BEGIN
+    CT_DIMENSIONS
+END
+
+CTD_OBSTACLE DIALOGEX 0, 0, 132, 31
+CT_STYLE
+CT_FONT
+BEGIN
+    CT_DIMENSIONS
+END
+
+CTD_SPEED_LIMIT DIALOGEX 0, 0, 132, 46
+CT_STYLE
+CT_FONT
+BEGIN
+    CT_DIMENSIONS
+    CT_NUMBER("Speed (km/h)", CTF_SPEED, 31)
+END
+
+#define CT_CYCLE_STEP(title, field, x, style) \
+    CONTROL title, field, "Button", BS_AUTOCHECKBOX | style, x, 84, 5, 14
+CTD_SIGNAL DIALOGEX 0, 0, 132, 103
+CT_STYLE
+CT_FONT
+BEGIN
+    CT_DIMENSIONS
+    CT_RADIO("Timed cycle", CTF_TIMED, 7, 32, 64, WS_GROUP | WS_TABSTOP)
+    CT_RADIO("Animated", CTF_ANIMATED, 73, 32, 53, 0)
+    CT_NUMBER("Cycle duration", CTF_PERIOD, 46)
+    CT_NUMBER("Animated input (%)", CTF_INPUT, 59)
+    LTEXT "Cycle steps", -1, 7, 73, 119, 10
+    CT_CYCLE_STEP("Cycle step 01", CTF_STEP_01, 7, WS_GROUP | WS_TABSTOP)
+    CT_CYCLE_STEP("Cycle step 02", CTF_STEP_02, 12, 0)
+    CT_CYCLE_STEP("Cycle step 03", CTF_STEP_03, 17, 0)
+    CT_CYCLE_STEP("Cycle step 04", CTF_STEP_04, 22, 0)
+    CT_CYCLE_STEP("Cycle step 05", CTF_STEP_05, 27, 0)
+    CT_CYCLE_STEP("Cycle step 06", CTF_STEP_06, 32, 0)
+    CT_CYCLE_STEP("Cycle step 07", CTF_STEP_07, 37, 0)
+    CT_CYCLE_STEP("Cycle step 08", CTF_STEP_08, 42, 0)
+    CT_CYCLE_STEP("Cycle step 09", CTF_STEP_09, 47, 0)
+    CT_CYCLE_STEP("Cycle step 10", CTF_STEP_10, 52, 0)
+    CT_CYCLE_STEP("Cycle step 11", CTF_STEP_11, 57, 0)
+    CT_CYCLE_STEP("Cycle step 12", CTF_STEP_12, 62, 0)
+    CT_CYCLE_STEP("Cycle step 13", CTF_STEP_13, 67, 0)
+    CT_CYCLE_STEP("Cycle step 14", CTF_STEP_14, 72, 0)
+    CT_CYCLE_STEP("Cycle step 15", CTF_STEP_15, 77, 0)
+    CT_CYCLE_STEP("Cycle step 16", CTF_STEP_16, 82, 0)
+    CT_CYCLE_STEP("Cycle step 17", CTF_STEP_17, 87, 0)
+    CT_CYCLE_STEP("Cycle step 18", CTF_STEP_18, 92, 0)
+    CT_CYCLE_STEP("Cycle step 19", CTF_STEP_19, 97, 0)
+    CT_CYCLE_STEP("Cycle step 20", CTF_STEP_20, 102, 0)
+    CT_CYCLE_STEP("Cycle step 21", CTF_STEP_21, 107, 0)
+    CT_CYCLE_STEP("Cycle step 22", CTF_STEP_22, 112, 0)
+    CT_CYCLE_STEP("Cycle step 23", CTF_STEP_23, 117, 0)
+    CT_CYCLE_STEP("Cycle step 24", CTF_STEP_24, 122, 0)
+END
+#undef CT_CYCLE_STEP
+
+STRINGTABLE
+BEGIN
+    CTS_ROAD "Road lanes"
+    CTS_CROSS "Intersection"
+    CTS_VEHICLE "Vehicle"
+    CTS_BUS_STOP "Bus stop"
+    CTS_PARKING "Parking"
+    CTS_STOP_LINE "Stop line"
+    CTS_OBSTACLE "Obstacle"
+    CTS_SPEED_LIMIT "Speed limiter"
+    CTS_SIGNAL "Traffic light"
+    CTS_SHIFT "Centreline offset"
+    CTS_LANE_WIDTH "Lane width"
+    CTS_FORWARD "Forward lanes"
+    CTS_BACKWARD "Backward lanes"
+    CTS_SPEED "Speed"
+    CTS_REVERSE "Reverse direction"
+    CTS_ENABLE "Vehicle classes"
+    CTS_LEFT "Allow left turns"
+    CTS_RIGHT "Allow right turns"
+    CTS_WIDTH "Width"
+    CTS_LENGTH "Length"
+    CTS_HEIGHT "Height"
+    CTS_ACCEL "Acceleration"
+    CTS_MANEUVER "Maneuver speed (km/h)"
+    CTS_RIGIDITY "Suspension rigidity"
+    CTS_DWELL "Stop time"
+    CTS_TYPE "Vehicle type"
+    CTS_AXLES "Axles"
+    CTS_WHEEL_SIZE "Wheel size"
+    CTS_WHEEL_POS "Wheel position"
+    CTS_ANGLE "Access angle"
+    CTS_SIGNAL_MODE "Input mode"
+    CTS_PERIOD "Cycle duration"
+    CTS_DIAGRAM "Cycle diagram"
+    CTS_INPUT "Animated input"
+    CTS_RIG "Vehicle rig"
+    CTS_PART "Part index"
+    CTS_OFFSET "Part offset"
+END
