@@ -4,7 +4,7 @@ OpenTraffic is a native traffic authoring and simulation plug-in for Autodesk 3d
 
 ## Install
 
-Choose the tested `CityTraffic.dlo` for your Max year from [dist/dlo](dist/dlo) or download the matching ZIP from the repository's **Releases** page. Close Max and copy the DLO into that version's `Plugins` folder. Use one copy of the plug-in per Max installation. Open **CityTraffic2** from the **Utilities** panel. The module filename, utility name, and scene class IDs retain their CityTraffic 2 names for compatibility.
+Choose `OpenTraffic2025.dlo` or `OpenTraffic2027.dlo` from [dist/dlo](dist/dlo) or the repository's **Releases** page. Close Max and place the DLO in the matching version's `Plugins` folder. If upgrading from a build named `CityTraffic.dlo`, remove that file from the folder first so Max loads a single copy. Open **CityTraffic2** from the **Utilities** panel.
 
 ## Create and simulate traffic
 
@@ -25,14 +25,14 @@ cmake -S . -B "build/max$year" -G "Visual Studio 17 2022" -A x64 "-DOPENTRAFFIC_
 cmake --build "build/max$year" --config Release
 ```
 
-The 2027 example produces `build/max2027/Release/CityTraffic.dlo`. Set `$year` to `2025` for the other build.
+The 2027 example produces `build/max2027/Release/OpenTraffic2027.dlo`. Set `$year` to `2025` for the other build.
 
 ## Test
 
 ```powershell
 ctest --test-dir "build/max$year" -C Release --output-on-failure
-py -3 tests/max/run.py "build/max$year/Release/CityTraffic.dlo" fresh --max-year $year
-py -3 tests/max/run.py "build/max$year/Release/CityTraffic.dlo" bake_test --max-year $year
+py -3 tests/max/run.py "build/max$year/Release/OpenTraffic$year.dlo" fresh --max-year $year
+py -3 tests/max/run.py "build/max$year/Release/OpenTraffic$year.dlo" bake_test --max-year $year
 ```
 
 The C++ tests cover driving, vehicle stops, and the motion cache. To build just those tests without the 3ds Max SDK, configure with `-DOPENTRAFFIC_BUILD_PLUGIN=OFF` in a separate build directory. The Max tests create their own scenes under a disposable profile and print where to find their logs and measurements.
@@ -41,9 +41,9 @@ The C++ tests cover driving, vehicle stops, and the motion cache. To build just 
 
 Set the project version and supported Max releases in [release.json](release.json). To add a Max year, enter the year and its SDK `MAX_RELEASE` value, then install the matching Max and SDK. The build rejects SDKs for a different year.
 
-With Git and Python 3.10 or later installed, commit the release source and run `py -3 tools/release.py`. The command runs the standalone tests and the Max authoring and bake tests for each target, then writes one ZIP per year plus `SHA256SUMS.txt` and `manifest.json` in `dist/v<version>`.
+With Git and Python 3.10 or later installed, commit the release source and run `py -3 tools/release.py`. The command runs the standalone tests and the Max authoring and bake tests for each target, then writes one DLO per year in `dist/v<version>`. It keeps test receipts and checksums with the local build.
 
-Copy each verified DLO from its ZIP to `dist/dlo/<year>/CityTraffic.dlo` and commit the updated binaries. The ZIPs, checksums, and manifest in `dist/v<version>` are generated release assets. Attach them to the [GitHub release](https://docs.github.com/en/repositories/releasing-projects-on-github/about-releases) for the version tag. The manifest identifies the exact source commit used for the builds.
+Copy the verified DLOs to `dist/dlo/` and commit the updated binaries. Attach the DLOs to the [GitHub release](https://docs.github.com/en/repositories/releasing-projects-on-github/about-releases) for the version tag.
 
 ## License
 

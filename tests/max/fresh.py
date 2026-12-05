@@ -20,7 +20,7 @@ def status():return lib.ctStatus()
 def success(result):assert result>0, status()
 try:
     stage('loading')
-    dll=Path(os.environ.get('CT_INSTALLED',out/'plugins'/'CityTraffic.dlo'))
+    dll=Path(os.environ['CT_INSTALLED'] if 'CT_INSTALLED' in os.environ else os.environ['CT_PLUGIN'])
     if 'CT_INSTALLED' not in os.environ:rt.loadDllsFromDir(str(dll.parent),dll.name)
     lib=ctypes.CDLL(str(dll))
     lib.ctStatus.restype=ctypes.c_wchar_p
@@ -162,8 +162,9 @@ try:
         path=ctypes.create_unicode_buffer(2048)
         kernel.GetModuleFileNameW(wt.HMODULE(h),path,2048)
         names.append(path.value)
-    report['citytraffic_modules']=[p for p in names if 'citytraffic' in Path(p).name.lower()]
-    assert len(report['citytraffic_modules'])==1
+    report['traffic_modules']=[p for p in names if Path(p).suffix.lower()=='.dlo'
+                               and Path(p).stem.lower().startswith(('opentraffic','citytraffic'))]
+    assert len(report['traffic_modules'])==1
     stage('terrain and timed signal')
     sys.path.insert(0,str(Path(__file__).resolve().parent))
     import terrain

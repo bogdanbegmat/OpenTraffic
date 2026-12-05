@@ -104,7 +104,7 @@ def bounds(node, frame):
 
 def bake_proof():
     stage("load the native DLO")
-    dll = Path(os.environ.get("CT_INSTALLED", out / "plugins" / "CityTraffic.dlo"))
+    dll = Path(os.environ["CT_INSTALLED"] if "CT_INSTALLED" in os.environ else os.environ["CT_PLUGIN"])
     if "CT_INSTALLED" not in os.environ:
         rt.loadDllsFromDir(str(dll.parent), dll.name)
     lib = ctypes.CDLL(str(dll))

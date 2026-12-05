@@ -16,7 +16,7 @@ BEGIN
         BEGIN
             VALUE "FileDescription", OPENTRAFFIC_DESCRIPTION "\0"
             VALUE "FileVersion", OPENTRAFFIC_VERSION_TEXT "\0"
-            VALUE "OriginalFilename", "CityTraffic.dlo\0"
+            VALUE "OriginalFilename", OPENTRAFFIC_FILENAME "\0"
             VALUE "ProductName", "OpenTraffic\0"
             VALUE "ProductVersion", OPENTRAFFIC_VERSION_TEXT "\0"
         END

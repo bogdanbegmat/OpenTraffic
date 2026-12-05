@@ -36,8 +36,7 @@ if(OPENTRAFFIC_BUILD_PLUGIN)
     target_include_directories(OpenTraffic PRIVATE "${MAXSDK}/include" "${CMAKE_CURRENT_BINARY_DIR}")
     target_link_directories(OpenTraffic PRIVATE "${MAXSDK}/lib/x64/Release")
     target_link_libraries(OpenTraffic PRIVATE core geom gfx maxutil paramblk2 mesh comctl32)
-    # Keep the original module filename for 3ds Max scene and script compatibility.
-    set_target_properties(OpenTraffic PROPERTIES PREFIX "" OUTPUT_NAME "CityTraffic" SUFFIX ".dlo")
+    set_target_properties(OpenTraffic PROPERTIES PREFIX "" OUTPUT_NAME "OpenTraffic${OPENTRAFFIC_MAX_YEAR}" SUFFIX ".dlo")
 endif()
 
 if(BUILD_TESTING)

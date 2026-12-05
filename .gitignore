@@ -21,5 +21,4 @@ __pycache__/
 /dist/*
 !/dist/dlo/
 /dist/dlo/**
-!/dist/dlo/[0-9][0-9][0-9][0-9]/
-!/dist/dlo/[0-9][0-9][0-9][0-9]/CityTraffic.dlo
+!/dist/dlo/OpenTraffic[0-9][0-9][0-9][0-9].dlo

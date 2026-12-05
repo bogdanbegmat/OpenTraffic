@@ -25,7 +25,7 @@ def main():
     )
     exe = host.resolve() / "3dsmax.exe"
     if not exe.is_file() or not args.plugin.is_file():
-        parser.error(f"Pass a built CityTraffic.dlo and the location of 3ds Max {args.max_year}.")
+        parser.error(f"Pass the OpenTraffic DLO and the location of 3ds Max {args.max_year}.")
 
     script = Path(__file__).with_name(f"{args.case}.py").resolve()
     if args.output:
@@ -60,8 +60,9 @@ def main():
     if args.case == "bake_test":
         env["CT_BAKE_IDLE"] = "1"
     plugin_dir = work / "plugins"
-    plugin = plugin_dir / "CityTraffic.dlo"
+    plugin = plugin_dir / args.plugin.name
     shutil.copy2(args.plugin, plugin)
+    env["CT_PLUGIN"] = str(plugin)
     ini = work / "plugins.ini"
     ini.write_text(f"[Directories]\nOpenTraffic={plugin_dir}\\\n[Help]\n", encoding="utf-8")
 

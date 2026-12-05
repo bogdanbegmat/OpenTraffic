@@ -5,10 +5,10 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import shutil
 import subprocess
 import sys
 import tempfile
-from zipfile import ZIP_DEFLATED, ZipFile
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -42,7 +42,7 @@ def build_and_test(year, autodesk, build):
     )
     run("cmake", "--build", str(build), "--config", "Release", "--parallel")
     run("ctest", "--test-dir", str(build), "-C", "Release", "--output-on-failure")
-    binary = build / "Release" / "CityTraffic.dlo"
+    binary = build / "Release" / f"OpenTraffic{year}.dlo"
     digest = sha256(binary)
     receipts = {}
     for case in MAX_TESTS:
@@ -56,25 +56,6 @@ def build_and_test(year, autodesk, build):
             raise SystemExit(f"The DLO changed while testing Max {year}.")
         receipts[case] = report["max_version"]
     return binary, digest, receipts
-
-
-def package(version, year, binary, digest, output):
-    name = f"OpenTraffic-{version}-Max{year}-win-x64.zip"
-    instructions = (
-        f"OpenTraffic {version} for Autodesk 3ds Max {year} (Windows x64)\n\n"
-        f"Close Max and copy CityTraffic.dlo to the Max {year} Plugins folder.\n"
-        "Use one copy of the DLO per Max installation. Open CityTraffic2 from Utilities.\n"
-        "Keep the filename CityTraffic.dlo for compatibility with existing scenes.\n"
-    )
-    path = output / name
-    with ZipFile(path, "w", compression=ZIP_DEFLATED) as archive:
-        archive.write(binary, "CityTraffic.dlo")
-        archive.write(ROOT / "LICENSE", "LICENSE")
-        archive.writestr("INSTALL.txt", instructions)
-    with ZipFile(path) as archive:
-        if hashlib.sha256(archive.read("CityTraffic.dlo")).hexdigest() != digest:
-            raise SystemExit(f"The packaged DLO differs from the tested build for Max {year}.")
-    return name, sha256(path)
 
 
 def main():
@@ -104,17 +85,20 @@ def main():
         packages.mkdir()
         for year in sorted(spec["max"]):
             binary, digest, host_tests = build_and_test(year, args.autodesk_root.resolve(), work / year)
-            asset, checksum = package(version, year, binary, digest, packages)
+            asset = packages / binary.name
+            shutil.copyfile(binary, asset)
+            if sha256(asset) != digest:
+                raise SystemExit(f"The downloadable DLO differs from the tested build for Max {year}.")
             assets[year] = {
-                "asset": asset, "zip_sha256": checksum, "dlo_sha256": digest,
+                "asset": asset.name, "dlo_sha256": digest,
                 "max_sdk_release": spec["max"][year], "ctest": "passed", "max_tests": host_tests,
             }
         if checked_commit() != commit:
             raise SystemExit("The source commit changed while building the release.")
-        checksums = "".join(f"{row['zip_sha256']}  {row['asset']}\n" for row in assets.values())
-        (packages / "SHA256SUMS.txt").write_text(checksums, encoding="ascii", newline="\n")
+        checksums = "".join(f"{row['dlo_sha256']}  {row['asset']}\n" for row in assets.values())
+        (work / "SHA256SUMS.txt").write_text(checksums, encoding="ascii", newline="\n")
         manifest = {"version": version, "source_commit": commit, "targets": assets}
-        (packages / "manifest.json").write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
+        (work / "manifest.json").write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
         packages.rename(output)
     print(f"Ready for GitHub Releases: {output}")
 
