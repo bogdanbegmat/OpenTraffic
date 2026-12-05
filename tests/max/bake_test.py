@@ -229,8 +229,8 @@ def bake_proof():
     yield
     undo = report["undo"]
     undo["before_undo"] = undo_state()
-    undo["new_bake_entries"] = (undo["after_bake"]["undo_names"].count("CityTraffic bake animation")
-                                - undo["before_bake"]["undo_names"].count("CityTraffic bake animation"))
+    undo["new_bake_entries"] = (undo["after_bake"]["undo_names"].count("OpenTraffic bake animation")
+                                - undo["before_bake"]["undo_names"].count("OpenTraffic bake animation"))
     stage("undo the group and all its copies")
     if undo["before_undo"]["holding"]:
         undo["command_error"] = "The script already owns the active hold. Undo was left to the idle-host proof."

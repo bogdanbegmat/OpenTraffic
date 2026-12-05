@@ -68,7 +68,7 @@ public:
 // Both the rollup and in-process commands read the active utility's controls.
 int utilityAction(int id) {
     if (!setupPage || !copyPage || !simulationPage) {
-        ct::SetStatus(L"Open CityTraffic2 in the Utilities panel.");
+        ct::SetStatus(L"Open OpenTraffic in the Utilities panel.");
         return 0;
     }
     if (id >= IDC_CAR && id <= IDC_TRUCK) {
@@ -152,8 +152,8 @@ class UtilityClass final : public ClassDesc2 {
 public:
     int IsPublic() override { return TRUE; }
     void* Create(BOOL) override { return &utility; }
-    const MCHAR* ClassName() override { return L"CityTraffic2"; }
-    const MCHAR* NonLocalizedClassName() override { return L"CityTraffic2"; }
+    const MCHAR* ClassName() override { return L"OpenTraffic"; }
+    const MCHAR* NonLocalizedClassName() override { return L"OpenTraffic"; }
     const MCHAR* InternalName() override { return L"CityTraffic2"; }
     const MCHAR* Category() override { return L""; }
     SClass_ID SuperClassID() override { return UTILITY_CLASS_ID; }

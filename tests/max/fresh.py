@@ -28,13 +28,15 @@ try:
     lib.ctTrace.argtypes=[ctypes.c_int]*3+[ctypes.c_uint]
     verify_loaded_plugin(lib,dll,report)
     report['plugin_files']=[p.name for p in dll.parent.iterdir()] if 'CT_INSTALLED' not in os.environ else [dll.name]
-    report['registered']={x:str(getattr(rt,x).classID) for x in ('CityTraffic_Road','CityTraffic_Cross','Vehicle','BusStop','Parking','StopLine','Obstacle','SpeedLimiter','TrafficLight','CityTraffic2Matrix3Controller','CityTraffic2')}
+    report['registered']={x:str(getattr(rt,x).classID) for x in ('CityTraffic_Road','CityTraffic_Cross','Vehicle','BusStop','Parking','StopLine','Obstacle','SpeedLimiter','TrafficLight','CityTraffic2Matrix3Controller','OpenTraffic','CityTraffic2')}
+    assert str(rt.OpenTraffic)=='OpenTraffic' and report['registered']['OpenTraffic']==report['registered']['CityTraffic2']
+    report['utility_name']=str(rt.OpenTraffic)
     rt.units.SystemType=rt.Name('centimeters')
     rt.units.SystemScale=1
     rt.frameRate=25
     rt.animationRange=rt.interval(-20,200)
     rt.setCommandPanelTaskMode(rt.Name('utility'))
-    assert rt.utilityPanel.openUtility(rt.CityTraffic2)
+    assert rt.utilityPanel.openUtility(rt.OpenTraffic)
     stage('authoring splines and helpers')
     road=make_spline([(0,-8000,0),(0,0,0),(0,15000,0)])
     mod=rt.CityTraffic_Road()
@@ -49,6 +51,8 @@ try:
     cm=rt.CityTraffic_Cross()
     assert cm.Left_Turn and cm.Right_Turn and cm.Max_Speed==100
     rt.addModifier(cross,cm)
+    report['modifier_names']=[str(mod.name),str(cm.name)]
+    assert report['modifier_names']==['OpenTraffic Road','OpenTraffic Cross'], report['modifier_names']
     cm.Left_Turn=False
     helpers={}
     for i,k in enumerate(('BusStop','Parking','StopLine','Obstacle','SpeedLimiter','TrafficLight')):
@@ -143,7 +147,7 @@ try:
     stage('utility UI')
     try:
         rt.setCommandPanelTaskMode(rt.Name('utility'))
-        report['utility_opened']=bool(rt.utilityPanel.openUtility(rt.CityTraffic2))
+        report['utility_opened']=bool(rt.utilityPanel.openUtility(rt.OpenTraffic))
         children=rt.windows.getChildrenHWND(rt.Name('max'))
         report['utility_controls']=sorted({str(item[4]).strip() for item in children if str(item[4]).strip() in ('Vehicle Setup','Vehicle Copy','Simulation','Car','Bus','Truck','Set Up','Do Copy','Surface','Start time','End time','Trace','Reset')})
     except Exception as e: report['utility_error']=str(e)

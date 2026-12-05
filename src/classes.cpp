@@ -55,7 +55,7 @@ public:
     const MCHAR* InternalName() override { return scriptName_; }
     SClass_ID SuperClassID() override { return superClass_; }
     Class_ID ClassID() override { return classId_; }
-    const MCHAR* Category() override { return _M("CityTraffic2"); }
+    const MCHAR* Category() override { return _M("OpenTraffic"); }
     HINSTANCE HInstance() override { return moduleHandle; }
 
     Kind kind() const { return kind_; }
@@ -69,9 +69,9 @@ private:
 };
 
 Descriptor roadDesc(Kind::Road, WSM_CLASS_ID, Class_ID(1979214923, 8013032),
-                    _M("CityTraffic Road"), _M("CityTraffic_Road"));
+                    _M("OpenTraffic Road"), _M("CityTraffic_Road"));
 Descriptor crossDesc(Kind::Cross, WSM_CLASS_ID, Class_ID(769227051, 1148068077),
-                     _M("CityTraffic Cross"), _M("CityTraffic_Cross"));
+                     _M("OpenTraffic Cross"), _M("CityTraffic_Cross"));
 Descriptor vehicleDesc(Kind::Vehicle, HELPER_CLASS_ID, Class_ID(2096529105, 460071298),
                        _M("Vehicle"), _M("Vehicle"));
 Descriptor busDesc(Kind::BusStop, HELPER_CLASS_ID, Class_ID(1411731833, 259466107),
@@ -87,7 +87,7 @@ Descriptor limiterDesc(Kind::SpeedLimiter, HELPER_CLASS_ID, Class_ID(359270786, 
 Descriptor signalDesc(Kind::TrafficLight, HELPER_CLASS_ID, Class_ID(2039157154, 2130067939),
                       _M("TrafficLight"), _M("TrafficLight"));
 Descriptor partDesc(Kind::Part, CTRL_MATRIX3_CLASS_ID, Class_ID(602230802, 2066830991),
-                    _M("CityTraffic2"), _M("CityTraffic2Matrix3Controller"));
+                    _M("OpenTraffic Motion"), _M("CityTraffic2Matrix3Controller"));
 
 const std::array descriptors{
     &roadDesc, &crossDesc, &vehicleDesc, &busDesc, &parkingDesc, &stopDesc,
@@ -667,7 +667,7 @@ public:
         helper_.ApplyMotion(before_);
     }
     void Redo() override { helper_.ApplyMotion(after_); }
-    MSTR Description() override { return _M("CityTraffic vehicle motion"); }
+    MSTR Description() override { return _M("OpenTraffic vehicle motion"); }
 
 private:
     TrafficHelper& helper_;
@@ -689,8 +689,8 @@ struct NodeMotionState {
 class NodeFallbackMotion final : public CustAttrib {
 public:
     Class_ID ClassID() override { return kFallbackClass; }
-    const MCHAR* GetName(bool) override { return _M("CityTraffic fallback motion"); }
-    void GetClassName(MSTR& name, bool localized) const override { name = _M("CityTraffic fallback motion"); }
+    const MCHAR* GetName(bool) override { return _M("OpenTraffic fallback motion"); }
+    void GetClassName(MSTR& name, bool localized) const override { name = _M("OpenTraffic fallback motion"); }
     void DeleteThis() override { delete this; }
     RefResult NotifyRefChanged(const Interval&, RefTargetHandle, PartID&, RefMessage, BOOL) override {
         return REF_SUCCEED;
@@ -719,7 +719,7 @@ class NodeFallbackDescriptor final : public ClassDesc {
 public:
     int IsPublic() override { return FALSE; }
     void* Create(BOOL) override { return new NodeFallbackMotion; }
-    const MCHAR* ClassName() override { return _M("CityTraffic fallback motion"); }
+    const MCHAR* ClassName() override { return _M("OpenTraffic fallback motion"); }
     const MCHAR* NonLocalizedClassName() override { return ClassName(); }
     SClass_ID SuperClassID() override { return CUST_ATTRIB_CLASS_ID; }
     Class_ID ClassID() override { return kFallbackClass; }
@@ -757,7 +757,7 @@ public:
 
     void Restore(int) override { attribute_.ApplyState(owner_, before_); }
     void Redo() override { attribute_.ApplyState(owner_, after_); }
-    MSTR Description() override { return _M("CityTraffic fallback motion"); }
+    MSTR Description() override { return _M("OpenTraffic fallback motion"); }
 
 private:
     NodeFallbackMotion& attribute_;
@@ -1163,7 +1163,7 @@ public:
         controller_.ApplyMotion(before_);
     }
     void Redo() override { controller_.ApplyMotion(after_); }
-    MSTR Description() override { return _M("CityTraffic motion"); }
+    MSTR Description() override { return _M("OpenTraffic motion"); }
 
 private:
     PartController& controller_;

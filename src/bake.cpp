@@ -39,7 +39,7 @@ class BakeProgress {
     int last = -1;
 public:
     BakeProgress(Interface& host, bool enabled) : host(host), enabled(enabled) {
-        if (enabled) host.ProgressStart(L"CityTraffic bake animation", TRUE, nullptr, nullptr);
+        if (enabled) host.ProgressStart(L"OpenTraffic bake animation", TRUE, nullptr, nullptr);
     }
     ~BakeProgress() { if (enabled) host.ProgressEnd(); }
     void update(int value) {
@@ -57,7 +57,7 @@ class BakeEdit {
 public:
     BakeEdit() { theHold.Begin(); }
     ~BakeEdit() { if (editing) theHold.Cancel(); }
-    void commit() { theHold.Accept(L"CityTraffic bake animation"); editing = false; }
+    void commit() { theHold.Accept(L"OpenTraffic bake animation"); editing = false; }
 };
 
 std::vector<TimeValue> bakeTimes(Interface& host,bool active,int first,int last,int step) {

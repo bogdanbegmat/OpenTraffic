@@ -170,7 +170,7 @@ int PickSurface(INode* surface) {
             theHold.Put(new SurfaceUndo(n,isSurface(n),n==surface));
             n->SetUserPropBool(surfaceFlag,n==surface);
         }
-        change.commit(L"CityTraffic road surface");
+        change.commit(L"OpenTraffic road surface");
         SetStatus(std::wstring(L"Surface: ")+surface->GetName());
         return 1;
     });
@@ -194,7 +194,7 @@ int SetUpVehicle(int type) {
         std::unordered_map<INode*,Box3> boxes;
         Box3 whole; whole.Init();
         for (auto* n:selected) {
-            if (KindOf(n->GetTMController())==Kind::Part) fail(L"The selection already contains a bound CityTraffic part.");
+            if (KindOf(n->GetTMController())==Kind::Part) fail(L"The selection already contains a bound OpenTraffic part.");
             auto b=worldBox(n,t);
             boxes.emplace(n,b); whole+=b;
         }
@@ -221,7 +221,7 @@ int SetUpVehicle(int type) {
         }
         Edit change;
         auto* obj=static_cast<Object*>(Create(Kind::Vehicle));
-        if (!obj) fail(L"Could not create the CityTraffic vehicle helper.");
+        if (!obj) fail(L"Could not create the OpenTraffic vehicle helper.");
         auto* owner=host()->CreateObjectNode(obj);
         if (!owner) {obj->DeleteThis(); fail(L"Max could not create the vehicle node.");}
         if (!SetRigNodeSetup(owner,true)) fail(L"Could not store the vehicle's wheel offset convention.");
@@ -252,7 +252,7 @@ int SetUpVehicle(int type) {
             selected[i]->InvalidateTreeTM();
         }
         host()->SelectNode(owner);
-        change.commit(L"CityTraffic vehicle setup");
+        change.commit(L"OpenTraffic vehicle setup");
         repaint();
         SetStatus(std::wstring(L"Set up ")+owner->GetName()+L" with "+std::to_wstring(axles*2)+L" wheels.");
         return 1;
@@ -299,9 +299,9 @@ int CopyVehicles(int count,int direction,double spacing) {
                 result.Append(1,&copy);
             }
         }
-        if (!result.Count()) fail(L"Select a CityTraffic vehicle helper to copy.");
+        if (!result.Count()) fail(L"Select an OpenTraffic vehicle helper to copy.");
         host()->ClearNodeSelection(FALSE); host()->SelectNodeTab(result,TRUE,FALSE);
-        change.commit(L"Copy CityTraffic vehicles");
+        change.commit(L"Copy OpenTraffic vehicles");
         repaint(); SetStatus(L"Created "+std::to_wstring(result.Count())+L" vehicle copies.");
         return result.Count();
     });
@@ -367,7 +367,7 @@ void splineInputs(Snapshot& s,INode* n,TimeValue t) {
     }
     if (layers.empty()) return;
     auto state=n->EvalWorldState(t);
-    if (!state.obj || !state.obj->IsShapeObject()) fail(std::wstring(L"CityTraffic roads and crossings require a spline: ")+n->GetName());
+    if (!state.obj || !state.obj->IsShapeObject()) fail(std::wstring(L"OpenTraffic roads and crossings require a spline: ")+n->GetName());
     auto* shape=static_cast<ShapeObject*>(state.obj);
     Matrix3 tm=n->GetObjTMAfterWSM(t);
     PolyShape poly;
@@ -531,7 +531,7 @@ Snapshot capture(int first,int last,int samples) {
         }
         s.controls.push_back(c);
     }
-    if (s.roads.empty()) fail(L"Apply CityTraffic Road (WSM) to a spline before tracing.");
+    if (s.roads.empty()) fail(L"Apply OpenTraffic Road (WSM) to a spline before tracing.");
     return s;
 }
 CtPoint subtract(CtPoint a,CtPoint b) { return {a.x-b.x,a.y-b.y,a.z-b.z}; }
@@ -658,7 +658,7 @@ class Progress {
     int previous=-1;
     std::chrono::steady_clock::time_point last{};
 public:
-    explicit Progress(bool on):enabled(on){if (enabled) host()->ProgressStart(L"CityTraffic trace",TRUE,nullptr,nullptr);}
+    explicit Progress(bool on):enabled(on){if (enabled) host()->ProgressStart(L"OpenTraffic trace",TRUE,nullptr,nullptr);}
     ~Progress(){if (enabled) host()->ProgressEnd();}
     bool update(int pct,const wchar_t* phase) {
         if (!enabled) return true;
@@ -957,7 +957,7 @@ void applyRigCurves(const std::vector<Rig>& rigs,std::vector<PreparedRigCurves>&
         for (const auto& member:rigs[i].parts)
             if (!UseRigCurves(member.node)) fail(L"A vehicle binding changed during trace.");
     }
-    change.commit(L"CityTraffic trace");
+    change.commit(L"OpenTraffic trace");
     repaint();
 }
 } // namespace
@@ -1090,14 +1090,14 @@ int Trace(int first,int last,int samples,std::optional<unsigned> seed,bool showP
                     fail(L"A vehicle binding changed during trace.");
             }
         }
-        change.commit(L"CityTraffic trace"); repaint();
+        change.commit(L"OpenTraffic trace"); repaint();
         return finishTrace(s,last-first+1);
     });
 }
 int ResetTrace() {
     return action([&]{
         auto all=rigs(nodes());
-        if (all.empty()) fail(L"The scene has no CityTraffic vehicle helpers.");
+        if (all.empty()) fail(L"The scene has no OpenTraffic vehicle helpers.");
         int count=0;
         Edit change;
         for (const auto& r:all) {
@@ -1107,7 +1107,7 @@ int ResetTrace() {
                 ++count;
             }
         }
-        change.commit(L"Reset CityTraffic motion"); repaint();
+        change.commit(L"Reset OpenTraffic motion"); repaint();
         SetStatus(L"Restored "+std::to_wstring(all.size())+L" vehicles to their setup positions.");
         return count ? count : static_cast<int>(all.size());
     });

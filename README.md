@@ -1,14 +1,14 @@
 # OpenTraffic
 
-OpenTraffic is a native traffic authoring and simulation plug-in for Autodesk 3ds Max 2025 and 2027. Build roads from splines, set up four- or six-wheel vehicles, add traffic controls, and trace or bake the animation in Max. It also opens CityTraffic 2 scenes and plays back their saved motion.
+OpenTraffic is an independent reimplementation of CityTraffic for Autodesk 3ds Max 2025 and 2027. Build roads from splines, set up four- or six-wheel vehicles, add traffic controls, and trace or bake the animation in Max. It also opens CityTraffic 2 scenes and plays back their saved motion.
 
 ## Install
 
-Choose `OpenTraffic2025.dlo` or `OpenTraffic2027.dlo` from [dist/dlo](dist/dlo) or the repository's **Releases** page. Close Max and place the DLO in the matching version's `Plugins` folder. If upgrading from a build named `CityTraffic.dlo`, remove that file from the folder first so Max loads a single copy. Open **CityTraffic2** from the **Utilities** panel.
+Choose `OpenTraffic2025.dlo` or `OpenTraffic2027.dlo` from [dist/dlo](dist/dlo) or the repository's **Releases** page. Close Max and place the DLO in the matching version's `Plugins` folder. If upgrading from a build named `CityTraffic.dlo`, remove that file from the folder first so Max loads a single copy. Open **OpenTraffic** from the **Utilities** panel. In release v1.2.7, the utility is listed as **CityTraffic2**.
 
 ## Create and simulate traffic
 
-1. Draw road centerline splines and apply **CityTraffic Road (WSM)**. Set lane widths, directions, and speed limits in **Modify**. Use **CityTraffic Cross (WSM)** to configure turns.
+1. Draw road centerline splines and apply **OpenTraffic Road (WSM)**. Set lane widths, directions, and speed limits in **Modify**. Use **OpenTraffic Cross (WSM)** to configure turns.
 2. Select a body and four or six separate wheels in their rest pose, with the vehicle facing world +Y. In **Vehicle Setup**, choose a vehicle type and click **Set Up**. Use **Vehicle Copy** to make more rigs.
 3. Add traffic controls as needed. In **Simulation**, select a driving surface and frame range and click **Trace**.
 4. Use **Bake** to convert the resulting motion to editable keys.
