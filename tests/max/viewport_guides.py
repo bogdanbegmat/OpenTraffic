@@ -95,6 +95,8 @@ try:
     upper.Backward_Strip = 0
     stacked = capture("stacked")
     assert all(has_line(stacked,-1800,y) for y in (1360,1140,1000,780,640,420,280,60)), "stack order"
+    assert all(has_line(stacked,x,y) for x,y in ((2654,645),(2960,-104),(3006,115),(3155,-403))), \
+        "upper Road lost the folded offsets at the bend"
     rt.hide(node)
     hidden = capture("hidden")
     assert not has_line(hidden,-1800,640), "hidden road still draws"

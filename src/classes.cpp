@@ -526,7 +526,9 @@ public:
     Class_ID InputType() override { return Class_ID(GENERIC_SHAPE_CLASS_ID, 0); }
     ChannelMask ChannelsUsed() override { return GEOM_CHANNEL | TOPO_CHANNEL; }
     ChannelMask ChannelsChanged() override { return ALL_CHANNELS; }
-    void ModifyObject(TimeValue t, ModContext&, ObjectState* os, INode*) override { BuildGuideShape(this,t,os); }
+    void ModifyObject(TimeValue t, ModContext& context, ObjectState* os, INode*) override {
+        BuildGuideShape(this,context,t,os);
+    }
     void NotifyInputChanged(const Interval&,PartID,RefMessage message,ModContext*) override {
         if (Type()==Kind::Road && message==REFMSG_CHANGE) InvalidateCrossings();
     }

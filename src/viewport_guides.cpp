@@ -71,7 +71,24 @@ GuideLayer readLayer(Modifier* mod) {
     return layer;
 }
 
-std::vector<GuidePath> pathsFrom(ShapeObject& shape, const Matrix3& tm, TimeValue t) {
+bool followsTrafficLayer(Modifier* mod,ModContext& context) {
+    IDerivedObject* stack=nullptr;
+    int index=0;
+    mod->GetIDerivedObject(&context,stack,index);
+    while (stack) {
+        for (int i=index+1;i<stack->NumModifiers();++i) {
+            auto* previous=stack->GetModifier(i);
+            if (previous->IsEnabled() && previous->IsEnabledInViews()) return layers.contains(previous);
+        }
+        auto* input=stack->GetObjRef();
+        if (!input || input->SuperClassID()!=WSM_DERIVOB_CLASS_ID) break;
+        stack=static_cast<IDerivedObject*>(input);
+        index=-1;
+    }
+    return false;
+}
+
+std::vector<GuidePath> pathsFrom(ShapeObject& shape, const Matrix3& tm, TimeValue t,bool sampleGuide=false) {
     PolyShape poly;
     shape.MakePolyShape(t,poly,PSHAPE_BUILTIN_STEPS,FALSE);
     std::vector<GuidePath> result;
@@ -85,7 +102,21 @@ std::vector<GuidePath> pathsFrom(ShapeObject& shape, const Matrix3& tm, TimeValu
             if (path.points.empty() || !(path.points.back() == v)) path.points.push_back(v);
         }
         if (path.closed && path.points.size()>1 && path.points.front()==path.points.back()) path.points.pop_back();
-        if (path.points.size()>=2) result.push_back(std::move(path));
+        if (path.points.size()<2) continue;
+        if (sampleGuide) {
+            // The 2024 guide spline has five interpolation steps between its corner knots.
+            // These intermediate points affect offsets when a tight chevron folds back on itself.
+            std::vector<Vec3> samples;
+            const size_t segments=path.points.size()-size_t(!path.closed);
+            samples.reserve(segments*6+size_t(!path.closed));
+            for (size_t j=0;j<segments;++j) {
+                const Point3 a=point(path.points[j]),b=point(path.points[(j+1)%path.points.size()]);
+                for (int k=0;k<6;++k) samples.push_back(vec(a+(b-a)*(float(k)/6.f)));
+            }
+            if (!path.closed) samples.push_back(path.points.back());
+            path.points=std::move(samples);
+        }
+        result.push_back(std::move(path));
     }
     return result;
 }
@@ -257,11 +288,12 @@ ShapeObject* GuideSource(INode* node,TimeValue t,Matrix3& tm) {
     return state.obj && state.obj->IsShapeObject()?static_cast<ShapeObject*>(state.obj):nullptr;
 }
 
-void BuildGuideShape(Modifier* mod,TimeValue t,ObjectState* os) {
+void BuildGuideShape(Modifier* mod,ModContext& context,TimeValue t,ObjectState* os) {
     if (!os || !os->obj || !os->obj->IsShapeObject() || !Params(mod)) return;
     auto* source=static_cast<ShapeObject*>(os->obj);
     const auto tm=os->GetTM()?*os->GetTM():Matrix3::Identity;
-    const auto paths=pathsFrom(*source,tm,t);
+    const bool sampleGuide=source->ClassID()==linearShapeClassID && followsTrafficLayer(mod,context);
+    const auto paths=pathsFrom(*source,tm,t,sampleGuide);
     const auto layer=readLayer(mod);
     const auto inputs=layer.isRoad?std::vector<RoadInput>{}:junctionInputs(t);
     std::vector<Road> roads;
