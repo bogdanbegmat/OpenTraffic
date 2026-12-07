@@ -13,7 +13,7 @@ Choose `OpenTraffic2025.dlo` or `OpenTraffic2027.dlo` from [dist/dlo](dist/dlo) 
 3. Add traffic controls as needed. In **Simulation**, select a driving surface and frame range and click **Trace**.
 4. Use **Bake** to convert the resulting motion to editable keys.
 
-Save a working copy before tracing an old scene. A fresh Trace replaces the motion for the participating vehicles. Fresh routes and collision timing can differ from CityTraffic 2. CityTraffic 1.x uses a different scene format.
+Save a working copy before tracing an old scene. If **Surface** says **Pick surface**, click it and pick the mesh the wheels should drive on. This selection is saved with the scene and survives **Reset**. A fresh Trace replaces the motion for the participating vehicles. Fresh routes and collision timing can differ from CityTraffic 2. CityTraffic 1.x uses a different scene format.
 
 ## Build from source
 
@@ -36,6 +36,8 @@ py -3 tests/max/run.py "build/max$year/Release/OpenTraffic$year.dlo" bake_test -
 ```
 
 The C++ tests cover driving, vehicle stops, and the motion cache. To build just those tests without the 3ds Max SDK, configure with `-DOPENTRAFFIC_BUILD_PLUGIN=OFF` in a separate build directory. The Max tests create their own scenes under a disposable profile and print where to find their logs and measurements.
+
+To check an original CityTraffic scene, run the same Max test command with `imported_surface` and add `--scene "path/to/scene.max" --surface "ground node name"`. It opens a private copy, tries Trace before and after Reset with the surface unset, then picks the mesh and traces the fleet.
 
 ## Prepare a release
 

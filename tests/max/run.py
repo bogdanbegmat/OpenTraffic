@@ -1,4 +1,4 @@
-"""Run a synthetic scene test in a disposable 3ds Max profile."""
+"""Run an OpenTraffic scene test in a disposable 3ds Max profile."""
 
 import argparse
 import hashlib
@@ -15,11 +15,15 @@ def main():
     targets = json.loads(spec.read_text(encoding="utf-8"))["max"]
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("plugin", type=Path)
-    parser.add_argument("case", choices=("fresh", "bake_test"))
+    parser.add_argument("case", choices=("fresh", "bake_test", "imported_surface"))
+    parser.add_argument("--scene", type=Path, help="Original CityTraffic scene for imported_surface")
+    parser.add_argument("--surface", help="Driving surface node name in that scene")
     parser.add_argument("--max-year", choices=sorted(targets), required=True)
     parser.add_argument("--max-home", type=Path)
     parser.add_argument("--output", type=Path)
     args = parser.parse_args()
+    if args.case == "imported_surface" and not (args.scene and args.scene.is_file() and args.surface):
+        parser.error("imported_surface requires --scene and --surface")
     host = args.max_home or (
         Path(os.environ.get("ProgramFiles", r"C:\Program Files")) / "Autodesk" / f"3ds Max {args.max_year}"
     )
@@ -57,6 +61,11 @@ def main():
     env["CT_PROOF"] = str(work)
     env["CT_MAX_RELEASE"] = str(targets[args.max_year])
     env["PYTHONDONTWRITEBYTECODE"] = "1"
+    if args.case == "imported_surface":
+        scene = work / "Imported input.max"
+        shutil.copy2(args.scene, scene)
+        env["CT_SCENE"] = str(scene)
+        env["CT_SURFACE"] = args.surface
     if args.case == "bake_test":
         env["CT_BAKE_IDLE"] = "1"
     plugin_dir = work / "plugins"

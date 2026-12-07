@@ -968,6 +968,9 @@ int Trace(int first,int last,int samples,std::optional<unsigned> seed,bool showP
         int step=GetTicksPerFrame()/samples;
         TimeValue start=first*GetTicksPerFrame();
         auto* surface=CurrentSurface();
+        // Imported rigs need wheel contact and random placement across the road network.
+        // The authored-start solver would queue them around their setup positions.
+        if (s.hasLegacyRig && !surface) fail(L"Pick a road surface, then click Trace.");
         bool independentSignals=s.controls.size()==s.trafficLights.size();
         if (independentSignals && !s.trafficLights.empty() && s.canStoreRigCurves &&
             hasNativeBinding(s.vehicles.front())) {
