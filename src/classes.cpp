@@ -1,6 +1,7 @@
 #include "classes.h"
 #include "class_resources.h"
 #include "viewport_guides.h"
+#include "fleet_controls.hpp"
 #include "part_cache.h"
 #include "vehicle_dynamics.h"
 #include "vendor_motion.h"
@@ -524,12 +525,19 @@ public:
     const MCHAR* GetObjectName(bool) const override { return Name(); }
     Class_ID InputType() override { return Class_ID(GENERIC_SHAPE_CLASS_ID, 0); }
     ChannelMask ChannelsUsed() override { return GEOM_CHANNEL | TOPO_CHANNEL; }
-    ChannelMask ChannelsChanged() override { return {}; }
-    void ModifyObject(TimeValue, ModContext&, ObjectState*, INode*) override {}
-    RefResult NotifyRefChanged(const Interval& valid, RefTargetHandle origin, PartID& part,
-                               RefMessage message, BOOL propagate) override {
-        if (message == REFMSG_CHANGE && origin == block_) InvalidateGuideDisplay();
-        return Parameters::NotifyRefChanged(valid, origin, part, message, propagate);
+    ChannelMask ChannelsChanged() override { return ALL_CHANNELS; }
+    void ModifyObject(TimeValue t, ModContext&, ObjectState* os, INode*) override { BuildGuideShape(this,t,os); }
+    void NotifyInputChanged(const Interval&,PartID,RefMessage message,ModContext*) override {
+        if (Type()==Kind::Road && message==REFMSG_CHANGE) InvalidateCrossings();
+    }
+    void EnableMod() override { WSModifier::EnableMod(); if (Type()==Kind::Road) InvalidateCrossings(); }
+    void DisableMod() override { WSModifier::DisableMod(); if (Type()==Kind::Road) InvalidateCrossings(); }
+    void EnableModInViews() override { WSModifier::EnableModInViews(); if (Type()==Kind::Road) InvalidateCrossings(); }
+    void DisableModInViews() override { WSModifier::DisableModInViews(); if (Type()==Kind::Road) InvalidateCrossings(); }
+    RefResult NotifyRefChanged(const Interval& valid,RefTargetHandle origin,PartID& part,
+                               RefMessage message,BOOL propagate) override {
+        if (Type()==Kind::Road && origin==block_ && message==REFMSG_CHANGE) InvalidateCrossings();
+        return Parameters::NotifyRefChanged(valid,origin,part,message,propagate);
     }
     CreateMouseCallBack* GetCreateMouseCallBack() override { return nullptr; }
     Interval LocalValidity(TimeValue) override { return FOREVER; }
@@ -919,8 +927,14 @@ void TrafficHelper::GetLocalBoundBox(TimeValue t, INode*, ViewExp*, Box3& bounds
     ControlFootprint(Type(), size.x, size.y, center, width, length);
     const float x = width * .5f;
     const float y = length * .5f + (Type() == Kind::BusStop ? 2 * width : 0.0f);
+    if (Type()==Kind::BusStop && block_ && block_->GetInt(helper::Reverse,t)) center.x=-center.x;
     const float height = Type() == Kind::TrafficLight ? size.x * kSignalHeight : size.z;
     bounds = Box3(center + Point3(-x, -y, 0.0f), center + Point3(x, y, height));
+    if (Type()==Kind::Parking && block_) {
+        bounds+=Point3(0.f,-y-.1f*std::min(width,length),0.f);
+        VisitParkingApproach(width,length,block_->GetFloat(helper::AccessAngle,t),
+            [&](Point3 r0,Point3 r1,Point3 l0,Point3 l1){bounds+=r0;bounds+=r1;bounds+=l0;bounds+=l1;});
+    }
 }
 
 void TrafficHelper::DrawShape(TimeValue t, INode* node, GraphicsWindow& window) {
@@ -935,7 +949,7 @@ void TrafficHelper::DrawShape(TimeValue t, INode* node, GraphicsWindow& window) 
     // GraphicsWindow may write one extra vertex while clipping a polyline.
     Point3 footprint[5] = {center + Point3(-x, -y, 0.0f), center + Point3(x, -y, 0.0f),
                           center + Point3(x, y, 0.0f), center + Point3(-x, y, 0.0f)};
-    window.polyline(4, footprint, nullptr, nullptr, TRUE, nullptr);
+    if (Type()!=Kind::BusStop) window.polyline(4, footprint, nullptr, nullptr, TRUE, nullptr);
     const float markSize=std::min(x,y);
     const Point3 forward(0.f,1.f,0.f);
     if (Type()==Kind::Vehicle) {
@@ -946,14 +960,16 @@ void TrafficHelper::DrawShape(TimeValue t, INode* node, GraphicsWindow& window) 
         window.polyline(2,first,nullptr,nullptr,FALSE,nullptr);
         window.polyline(2,second,nullptr,nullptr,FALSE,nullptr);
     } else if (Type()==Kind::Parking && block_) {
-        const float angle=block_->GetFloat(helper::AccessAngle,t)*std::numbers::pi_v<float>/180.f;
-        const Point3 entry(std::sin(angle),std::cos(angle),0.f);
-        DirectionMark(window,center+entry*(.78f*markSize),entry,.4f*markSize,.34f*markSize);
-        const float h=.45f*markSize;
-        const auto start=center+Point3(-.25f*h,-.45f*markSize,0.f);
-        Point3 sign[8]={start,start+Point3(0.f,2*h,0.f),start+Point3(h,2*h,0.f),
-            start+Point3(1.3f*h,1.7f*h,0.f),start+Point3(1.3f*h,1.35f*h,0.f),
-            start+Point3(h,1.1f*h,0.f),start+Point3(0.f,1.1f*h,0.f)};
+        VisitParkingApproach(width,length,block_->GetFloat(helper::AccessAngle,t),
+            [&](Point3 r0,Point3 r1,Point3 l0,Point3 l1) {
+                Point3 right[3]={r0,r1},left[3]={l0,l1};
+                window.polyline(2,right,nullptr,nullptr,FALSE,nullptr);
+                window.polyline(2,left,nullptr,nullptr,FALSE,nullptr);
+            });
+        DirectionMark(window,Point3(0.f,-y+.4f*markSize,0.f),forward,.6f*markSize,.6f*markSize);
+        const float h=.36f*markSize;
+        Point3 sign[8]={{-h,-h,0.f},{-h,2*h,0.f},{.5f*h,2*h,0.f},{h,1.5f*h,0.f},{h,.5f*h,0.f},
+                        {.5f*h,0.f,0.f},{-h,0.f,0.f}};
         window.polyline(7,sign,nullptr,nullptr,FALSE,nullptr);
     } else if (Type()==Kind::StopLine || Type()==Kind::SpeedLimiter || Type()==Kind::TrafficLight) {
         DirectionMark(window,center+forward*(.65f*y),forward,.32f*markSize,.38f*markSize);
@@ -968,20 +984,11 @@ void TrafficHelper::DrawShape(TimeValue t, INode* node, GraphicsWindow& window) 
         }
     }
     if (Type() == Kind::BusStop) {
-        const float direction = block_ && block_->GetInt(helper::Reverse, t) ? -1.0f : 1.0f;
-        const float extension = 2 * width;
-        for (const float side : {-1.0f, 1.0f}) {
-            const float edge = side * y;
-            const float endY = side * (y + extension);
-            const float tip = side == direction ? endY : edge;
-            const float shoulder = tip - direction * width * .65f;
-            Point3 shaft[3] = {center + Point3(0.0f, edge, 0.0f), center + Point3(0.0f, endY, 0.0f)};
-            Point3 arrow[4] = {center + Point3(-x * .55f, shoulder, 0.0f),
-                              center + Point3(0.0f, tip, 0.0f),
-                              center + Point3(x * .55f, shoulder, 0.0f)};
-            window.polyline(2, shaft, nullptr, nullptr, FALSE, nullptr);
-            window.polyline(3, arrow, nullptr, nullptr, FALSE, nullptr);
-        }
+        const float side=block_ && block_->GetInt(helper::Reverse,t)?-1.f:1.f;
+        const float reach=y+2.f*width;
+        Point3 outline[5]={{0.f,-reach,0.f},{side*width,-y,0.f},{side*width,y,0.f},{0.f,reach,0.f}};
+        window.polyline(4,outline,nullptr,nullptr,TRUE,nullptr);
+        DirectionMark(window,Point3(side*x,.6f*markSize,0.f),forward,.6f*markSize,.6f*markSize);
     }
     if (Type() == Kind::TrafficLight) {
         const float top = size.x * kSignalHeight;

@@ -3,6 +3,8 @@
 #include "road_model.hpp"
 
 #include <modstack.h>
+#include <linshape.h>
+#include <notifyParams.h>
 #include <notify.h>
 #include <polyshp.h>
 #include <algorithm>
@@ -50,47 +52,29 @@ struct GuideLayer {
     }
 };
 
-struct GuideNode {
-    Point3 color;
-    std::vector<GuidePath> paths;
-    std::vector<GuideLayer> stack;
-};
-
 using EmitPath = std::function<void(std::span<const Point3>, bool)>;
 
-GuideNode collect(INode* node, TimeValue t) {
-    GuideNode result;
-    if (node->IsNodeHidden() || node->IsHidden(GetCOREInterface()->GetHideByCategoryFlags())) return result;
-    for (auto* object = node->GetObjOrWSMRef(); object && derived(object->SuperClassID());) {
-        auto* stack = static_cast<IDerivedObject*>(object);
-        for (int i = 0; i < stack->NumModifiers(); ++i) {
-            Modifier* mod = stack->GetModifier(i);
-            if (!layers.contains(mod) || !mod->IsEnabled() || !mod->IsEnabledInViews()) continue;
-            auto* p = Params(mod);
-            if (!p) continue;
-            GuideLayer layer{KindOf(mod) == Kind::Road};
-            if (layer.isRoad) {
-                layer.road.forwardLanes = unsigned(std::clamp(p->GetInt(road::Forward,t),0,32));
-                layer.road.backwardLanes = unsigned(std::clamp(p->GetInt(road::Backward,t),0,32));
-                layer.road.reverse = p->GetInt(road::Reverse,t) != 0;
-                layer.road.width = p->GetFloat(road::LaneWidth,t);
-                layer.road.shift = p->GetFloat(road::Shift,t);
-            } else {
-                layer.cross.left = p->GetInt(cross::Left,t) != 0;
-                layer.cross.right = p->GetInt(cross::Right,t) != 0;
-            }
-            result.stack.push_back(layer);
-        }
-        object = stack->GetObjRef();
+GuideLayer readLayer(Modifier* mod) {
+    auto* p = Params(mod);
+    GuideLayer layer{KindOf(mod) == Kind::Road};
+    // The width controller is editable at every frame. The guide uses the frame-zero layout.
+    if (layer.isRoad) {
+        layer.road.forwardLanes = unsigned(std::clamp(p->GetInt(road::Forward,0),0,32));
+        layer.road.backwardLanes = unsigned(std::clamp(p->GetInt(road::Backward,0),0,32));
+        layer.road.reverse = p->GetInt(road::Reverse,0) != 0;
+        layer.road.width = p->GetFloat(road::LaneWidth,0);
+        layer.road.shift = p->GetFloat(road::Shift,0);
+    } else {
+        layer.cross.left = p->GetInt(cross::Left,0) != 0;
+        layer.cross.right = p->GetInt(cross::Right,0) != 0;
     }
-    if (result.stack.empty()) return result;
-    std::reverse(result.stack.begin(),result.stack.end());
-    Object* obj = node->EvalWorldState(t).obj;
-    if (!obj || !obj->IsShapeObject()) return result;
+    return layer;
+}
+
+std::vector<GuidePath> pathsFrom(ShapeObject& shape, const Matrix3& tm, TimeValue t) {
     PolyShape poly;
-    static_cast<ShapeObject*>(obj)->MakePolyShape(t,poly,PSHAPE_BUILTIN_STEPS,FALSE);
-    const Matrix3 tm = node->GetObjTMAfterWSM(t);
-    result.color = node->Selected() ? Point3(1,1,1) : Point3(Color(node->GetWireColor()));
+    shape.MakePolyShape(t,poly,PSHAPE_BUILTIN_STEPS,FALSE);
+    std::vector<GuidePath> result;
     for (int i = 0; i < poly.numLines; ++i) {
         const auto& line = poly.lines[i];
         GuidePath path;
@@ -101,20 +85,57 @@ GuideNode collect(INode* node, TimeValue t) {
             if (path.points.empty() || !(path.points.back() == v)) path.points.push_back(v);
         }
         if (path.closed && path.points.size()>1 && path.points.front()==path.points.back()) path.points.pop_back();
-        if (path.points.size()>=2) result.paths.push_back(std::move(path));
+        if (path.points.size()>=2) result.push_back(std::move(path));
     }
     return result;
 }
 
-// Max clips legacy polylines in place and needs one spare point per batch.
-void polyline(GraphicsWindow& gw, std::span<const Point3> points) {
-    while (points.size() >= 2) {
-        Point3 batch[GW_MAX_VERTS + 1];
-        const auto count = std::min<size_t>(points.size(), GW_MAX_VERTS);
-        std::copy_n(points.begin(), count, batch);
-        gw.polyline(int(count), batch, nullptr, nullptr, FALSE, nullptr);
-        points = points.subspan(count - 1);
+struct RoadInput {
+    GuidePath path;
+    unsigned forward, backward;
+    bool reverse;
+    float width, shift;
+    Road road() const {
+        Road r{};
+        r.points=path.points.data(); r.count=path.points.size(); r.closed=path.closed;
+        r.forwardLanes=forward; r.backwardLanes=backward; r.reverse=reverse; r.width=width; r.shift=shift;
+        return r;
     }
+};
+
+std::vector<RoadInput> junctionInputs(TimeValue t) {
+    struct Owners final : DependentEnumProc {
+        std::vector<INode*> nodes;
+        int proc(ReferenceMaker* owner) override {
+            if (owner->SuperClassID()!=BASENODE_CLASS_ID) return DEP_ENUM_CONTINUE;
+            nodes.push_back(static_cast<INode*>(owner));
+            return DEP_ENUM_SKIP;
+        }
+    } owners;
+    for (Modifier* mod : layers)
+        if (KindOf(mod)==Kind::Road) mod->DoEnumDependents(&owners);
+    std::sort(owners.nodes.begin(),owners.nodes.end(),[](INode* a,INode* b){return a->GetHandle()<b->GetHandle();});
+    owners.nodes.erase(std::unique(owners.nodes.begin(),owners.nodes.end()),owners.nodes.end());
+    std::vector<RoadInput> result;
+    for (auto* node : owners.nodes) {
+        if (node->IsNodeHidden() || node->IsHidden(GetCOREInterface()->GetHideByCategoryFlags())) continue;
+        Matrix3 tm;
+        auto* shape=GuideSource(node,t,tm);
+        if (!shape) continue;
+        auto paths=pathsFrom(*shape,tm,t);
+        for (auto* obj=node->GetObjOrWSMRef(); obj && derived(obj->SuperClassID());) {
+            auto* stack=static_cast<IDerivedObject*>(obj);
+            for (int i=0;i<stack->NumModifiers();++i) {
+                auto* mod=stack->GetModifier(i);
+                if (!layers.contains(mod) || KindOf(mod)!=Kind::Road || !mod->IsEnabled() || !mod->IsEnabledInViews()) continue;
+                const auto r=readLayer(mod).road;
+                for (const auto& path : paths)
+                    result.push_back({path,r.forwardLanes,r.backwardLanes,r.reverse,r.width,r.shift});
+            }
+            obj=stack->GetObjRef();
+        }
+    }
+    return result;
 }
 
 std::array<Point3,3> arrow(Point3 center, Point3 travel, Point3 lateral) {
@@ -176,111 +197,131 @@ void applyLayer(const GuideLayer& layer, const GuidePath& input, std::span<const
     }
 }
 
-void drawNode(GraphicsWindow& gw, const GuideNode& node, std::span<const Road> roads) {
-    gw.setColor(LINE_COLOR,node.color);
-    const EmitPath draw = [&](std::span<const Point3> path, bool) { polyline(gw,path); };
-    if (node.stack.size()==1) {
-        for (const auto& path : node.paths) applyLayer(node.stack.front(),path,roads,draw);
-        return;
-    }
-    // A Road on top of a Road also processes every arrow from the lower layer.
-    // Keep the last complete stage if repeatedly multiplying strips exceeds the viewport budget.
-    constexpr size_t maxVertices = 250000;
-    std::vector<GuidePath> generated;
-    std::span<const GuidePath> inputs = node.paths;
-    for (const auto& layer : node.stack) {
-        std::vector<GuidePath> next;
-        size_t used = 0;
-        bool overflow = false;
-        for (const auto& path : inputs) {
-            applyLayer(layer,path,roads,[&](std::span<const Point3> vertices, bool closed) {
-                if (overflow || vertices.size()>maxVertices-used) { overflow=true; return; }
-                used += vertices.size();
-                if (closed) vertices=vertices.first(vertices.size()-1);
-                auto& out=next.emplace_back();
-                out.closed=closed;
-                out.points.reserve(vertices.size());
-                for (Point3 v : vertices) out.points.push_back(vec(v));
-            });
-            if (overflow) break;
-        }
-        if (overflow) break;
-        generated=std::move(next);
-        inputs=generated;
-    }
-    for (const auto& path : inputs) {
-        std::vector<Point3> line;
-        line.reserve(path.points.size()+size_t(path.closed));
-        for (Vec3 v : path.points) line.push_back(point(v));
-        if (path.closed && !line.empty()) line.push_back(line.front());
-        polyline(gw,line);
+// Interactive road parameter and transform changes arrive through the modifier itself.
+// These scene notifications cover membership changes without evaluating nodes during teardown.
+constexpr int roadNodeEvents[]={NOTIFY_NODE_CREATED,NOTIFY_NODE_CLONED,NOTIFY_NODE_HIDE,
+    NOTIFY_NODE_UNHIDE,NOTIFY_NODE_LINKED,NOTIFY_NODE_UNLINKED,NOTIFY_SCENE_PRE_DELETED_NODE};
+void roadNodeChanged(void*,NotifyInfo* info) {
+    auto* node=GetNotifyParam<NOTIFY_NODE_CREATED,NOTIFY_NODE_CLONED,NOTIFY_NODE_HIDE,NOTIFY_NODE_UNHIDE,
+                              NOTIFY_NODE_LINKED,NOTIFY_NODE_UNLINKED,NOTIFY_SCENE_PRE_DELETED_NODE>(info);
+    if (!node) return;
+    for (auto* object=node->GetObjOrWSMRef(); object && derived(object->SuperClassID());) {
+        auto* stack=static_cast<IDerivedObject*>(object);
+        for (int i=0;i<stack->NumModifiers();++i)
+            if (layers.contains(stack->GetModifier(i)) && KindOf(stack->GetModifier(i))==Kind::Road) {
+                InvalidateCrossings();
+                return;
+            }
+        object=stack->GetObjRef();
     }
 }
-
-class GuideDisplay final : public ViewportDisplayCallback {
-public:
-    BOOL Foreground() override { return TRUE; }
-    void GetViewportRect(TimeValue, ViewExp* view, Rect* rect) override {
-        rect->SetEmpty();
-        if (layers.empty() || !view || !view->IsAlive()) return;
-        auto* gw = view->getGW();
-        if (gw) *rect = Rect(IPoint2(0,0),IPoint2(gw->getWinSizeX(),gw->getWinSizeY()));
-    }
-    void Display(TimeValue t, ViewExp* view, int) override {
-        if (layers.empty() || !view || !view->IsAlive() || !view->getGW()) return;
-        std::unordered_set<INode*> nodes;
-        struct Owners final : DependentEnumProc {
-            std::unordered_set<INode*>& nodes;
-            explicit Owners(std::unordered_set<INode*>& nodes) : nodes(nodes) {}
-            int proc(ReferenceMaker* owner) override {
-                if (owner->SuperClassID() != BASENODE_CLASS_ID) return DEP_ENUM_CONTINUE;
-                nodes.insert(static_cast<INode*>(owner));
-                return DEP_ENUM_SKIP;
-            }
-        };
-        for (Modifier* mod : layers) { Owners owners(nodes); mod->DoEnumDependents(&owners); }
-        std::vector<GuideNode> geometry;
-        for (INode* node : nodes) {
-            auto g=collect(node,t);
-            if (!g.paths.empty()) geometry.push_back(std::move(g));
-        }
-        if (geometry.empty()) return;
-        // The crossing model reads each authored Road on its source spline, as Trace does.
-        std::vector<Road> roads;
-        for (const auto& g : geometry)
-            for (const auto& layer : g.stack)
-                if (layer.isRoad)
-                    for (const auto& path : g.paths) roads.push_back(layer.roadOn(path));
-        auto& gw = *view->getGW();
-        const Matrix3 oldTM = gw.getTransform();
-        const DWORD limits = gw.getRndLimits();
-        gw.setTransform(Matrix3::Identity);
-        gw.setRndLimits(limits & ~(GW_ILLUM | GW_TEXTURE | GW_PICK));
-        for (const auto& g : geometry) drawNode(gw,g,roads);
-        gw.setRndLimits(limits);
-        gw.setTransform(oldTM);
-    }
-} display;
-
+void roadStackChanged(void*,NotifyInfo* info) {
+    auto* change=GetNotifyParam<NOTIFY_POST_MODIFIER_ADDED,NOTIFY_PRE_MODIFIER_DELETED>(info);
+    if (change && change->mod && layers.contains(change->mod) && KindOf(change->mod)==Kind::Road)
+        InvalidateCrossings();
+}
 void onMaxShutdown(void*, NotifyInfo*) {
     if (!registered) return;
-    registered = false;
-    GetCOREInterface()->UnRegisterViewportDisplayCallback(FALSE, &display);
+    registered=false;
+    for (int code : roadNodeEvents) UnRegisterNotification(roadNodeChanged,nullptr,code);
+    UnRegisterNotification(roadStackChanged,nullptr,NOTIFY_POST_MODIFIER_ADDED);
+    UnRegisterNotification(roadStackChanged,nullptr,NOTIFY_PRE_MODIFIER_DELETED);
 }
+
+}
+
+ShapeObject* GuideSource(INode* node,TimeValue t,Matrix3& tm) {
+    // At the bottom of the WSM stack the input is still in object space.
+    // If an earlier WSM deformed it, its returned ObjectState carries its own TM.
+    Object* obj=node->GetObjOrWSMRef();
+    IDerivedObject* bottom=nullptr;
+    int index=0;
+    while (obj && obj->SuperClassID()==WSM_DERIVOB_CLASS_ID) {
+        auto* stack=static_cast<IDerivedObject*>(obj);
+        for (int i=0;i<stack->NumModifiers();++i)
+            if (layers.contains(stack->GetModifier(i)) && stack->GetModifier(i)->IsEnabled()) {bottom=stack; index=i;}
+        obj=stack->GetObjRef();
+    }
+    ObjectState state;
+    auto* beneath=bottom?bottom->GetObjRef():nullptr;
+    if (bottom && (index+1<bottom->NumModifiers() ||
+                   (beneath && beneath->SuperClassID()==WSM_DERIVOB_CLASS_ID))) {
+        state=index+1<bottom->NumModifiers()?bottom->Eval(t,index+1):beneath->Eval(t);
+        tm=state.GetTM()?*state.GetTM():Matrix3::Identity;
+    } else {
+        auto* object=node->GetObjectRef();
+        if (!object) return nullptr;
+        state=object->Eval(t);
+        tm=node->GetObjTMBeforeWSM(t);
+    }
+    return state.obj && state.obj->IsShapeObject()?static_cast<ShapeObject*>(state.obj):nullptr;
+}
+
+void BuildGuideShape(Modifier* mod,TimeValue t,ObjectState* os) {
+    if (!os || !os->obj || !os->obj->IsShapeObject() || !Params(mod)) return;
+    auto* source=static_cast<ShapeObject*>(os->obj);
+    const auto tm=os->GetTM()?*os->GetTM():Matrix3::Identity;
+    const auto paths=pathsFrom(*source,tm,t);
+    const auto layer=readLayer(mod);
+    const auto inputs=layer.isRoad?std::vector<RoadInput>{}:junctionInputs(t);
+    std::vector<Road> roads;
+    for (const auto& input : inputs) roads.push_back(input.road());
+    constexpr size_t maxVertices=250000;
+    size_t count=0;
+    bool overflow=false;
+    std::vector<PolyLine> lines;
+    for (const auto& path : paths) {
+        applyLayer(layer,path,roads,[&](std::span<const Point3> vertices,bool closed) {
+            if (closed) vertices=vertices.first(vertices.size()-1);
+            if (vertices.size()>maxVertices-count) {overflow=true;return;}
+            if (overflow || vertices.size()<2) return;
+            count+=vertices.size();
+            auto& line=lines.emplace_back();
+            if (!line.SetNumPts(int(vertices.size()),FALSE)) { overflow=true;return; }
+            for (size_t j=0;j<vertices.size();++j) line.pts[j]=PolyPt(vertices[j],POLYPT_KNOT);
+            if (closed) line.Close();
+        });
+        if (overflow) return;
+    }
+    auto* output=new LinearShape;
+    output->CopyBaseData(*source);
+    if (!lines.empty()) output->shape.Append(lines.data(),unsigned(lines.size()),true);
+    output->shape.UpdateSels();
+    output->shape.InvalidateGeomCache(FALSE);
+    Interval valid=source->ChannelValidity(t,GEOM_CHAN_NUM)&source->ChannelValidity(t,TOPO_CHAN_NUM)&os->tmValid();
+    if (!layer.isRoad) valid&=Interval(t,t);
+    for (auto channel : {GEOM_CHAN_NUM,TOPO_CHAN_NUM,TEXMAP_CHAN_NUM,MTL_CHAN_NUM,
+                         SELECT_CHAN_NUM,SUBSEL_TYPE_CHAN_NUM,DISP_ATTRIB_CHAN_NUM})
+        output->SetChannelValidity(channel,valid);
+    os->obj=output;
+    os->SetTM(nullptr,FOREVER);
 }
 
 void RegisterGuideLayer(Modifier* mod) { layers.insert(mod); }
-void UnregisterGuideLayer(Modifier* mod) { layers.erase(mod); }
-void InvalidateGuideDisplay() {
-    if (registered) GetCOREInterface()->NotifyViewportDisplayCallbackChanged(FALSE, &display);
+void InvalidateCrossings() {
+    // A Road can sit above a Cross or be shared between nodes.
+    static bool notifying=false;
+    if (!registered || notifying) return;
+    notifying=true;
+    std::vector<AnimHandle> crossings;
+    for (auto* mod : layers)
+        if (KindOf(mod)==Kind::Cross) crossings.push_back(Animatable::GetHandleByAnim(mod));
+    for (auto handle : crossings) {
+        auto* mod=static_cast<Modifier*>(Animatable::GetAnimByHandle(handle));
+        if (layers.contains(mod)) mod->NotifyDependents(FOREVER,PART_GEOM|PART_TOPO,REFMSG_CHANGE);
+    }
+    notifying=false;
 }
+void UnregisterGuideLayer(Modifier* mod) { layers.erase(mod); }
 void RegisterGuideDisplay() {
-    GetCOREInterface()->RegisterViewportDisplayCallback(FALSE, &display);
-    RegisterNotification(onMaxShutdown, nullptr, NOTIFY_SYSTEM_SHUTDOWN);
-    registered = true;
+    for (int code : roadNodeEvents) RegisterNotification(roadNodeChanged,nullptr,code);
+    RegisterNotification(roadStackChanged,nullptr,NOTIFY_POST_MODIFIER_ADDED);
+    RegisterNotification(roadStackChanged,nullptr,NOTIFY_PRE_MODIFIER_DELETED);
+    registered=true;
+    RegisterNotification(onMaxShutdown,nullptr,NOTIFY_SYSTEM_SHUTDOWN);
 }
 void UnregisterGuideDisplay() {
-    UnRegisterNotification(onMaxShutdown, nullptr, NOTIFY_SYSTEM_SHUTDOWN);
-    onMaxShutdown(nullptr, nullptr);
+    UnRegisterNotification(onMaxShutdown,nullptr,NOTIFY_SYSTEM_SHUTDOWN);
+    onMaxShutdown(nullptr,nullptr);
 }
 }

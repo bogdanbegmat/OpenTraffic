@@ -5,6 +5,7 @@
 #include "fleet_controls.hpp"
 #include "surface_face.hpp"
 #include "scene.h"
+#include "viewport_guides.h"
 #include <triobj.h>
 #include <polyshp.h>
 #include <modstack.h>
@@ -366,10 +367,9 @@ void splineInputs(Snapshot& s,INode* n,TimeValue t) {
         obj=stack->GetObjRef();
     }
     if (layers.empty()) return;
-    auto state=n->EvalWorldState(t);
-    if (!state.obj || !state.obj->IsShapeObject()) fail(std::wstring(L"OpenTraffic roads and crossings require a spline: ")+n->GetName());
-    auto* shape=static_cast<ShapeObject*>(state.obj);
-    Matrix3 tm=n->GetObjTMAfterWSM(t);
+    Matrix3 tm;
+    auto* shape=GuideSource(n,t,tm);
+    if (!shape) fail(std::wstring(L"OpenTraffic roads and crossings require a spline: ")+n->GetName());
     PolyShape poly;
     if (s.canStoreRigCurves)
         shape->MakePolyShape(t,poly,PSHAPE_BUILTIN_STEPS,FALSE);

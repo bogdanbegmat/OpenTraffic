@@ -111,7 +111,7 @@ def main():
         or Path(report["loaded_dlo"]).resolve() != plugin.resolve()
         or report["dlo_sha256"] != hashlib.sha256(args.plugin.read_bytes()).hexdigest()
     ):
-        raise SystemExit(f"Test failed. See {receipt}")
+        raise SystemExit(f"Test failed (Max exit {result.returncode:#x}). See {receipt}")
     print(f"{args.case}: passed")
 
 

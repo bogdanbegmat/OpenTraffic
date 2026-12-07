@@ -78,9 +78,11 @@ try:
     mod.Road_Shift = 420
     shifted = capture("width-and-offset")
     assert all(has_line(shifted,-1800,y) for y in (1000,420,-160,-740)), "shifted boundary"
+    assert not has_line(shifted,-1800,0), "the authored spline leaks through the active Road"
     mod.enabled = False
     disabled = capture("disabled")
     assert not has_line(disabled,-1800,420), "disabled road still draws"
+    assert has_line(disabled,-1800,0), "disabling Road should show the authored spline"
     mod.enabled = True
     mod.Strip_Width = 360
     mod.Road_Shift = 0
@@ -111,12 +113,22 @@ try:
     rt.addModifier(junction,cross)
     rt.clearSelection()
     allowed = capture("junction-turns")
+    assert not has_line(allowed,710,750), "the source polygon leaks through the active Cross"
     cross.Left_Turn = cross.Right_Turn = False
     blocked = capture("junction-no-turns")
     # World-space points on the turn curves in the licensed reference viewport.
     samples = [(220,230),(95,93),(438,-23),(208,-108),(269,-265),(400,-478)]
     assert sum(has_line(allowed,*pt) and not has_line(blocked,*pt) for pt in samples)>=4, "turn curves"
     cross.Left_Turn = cross.Right_Turn = True
+    before_move = capture("cross-before-moving-road")
+    side.pos = xyz(3000,0,0)
+    after_move = capture("cross-after-moving-road")
+    assert sum(has_line(before_move,*pt) and not has_line(after_move,*pt)
+               for pt in samples)>=4, "Cross retained turns to a road moved out of the junction"
+    side.pos = xyz(0,0,0)
+    restored = capture("cross-road-restored")
+    assert sum(has_line(restored,*pt) and not has_line(after_move,*pt)
+               for pt in samples)>=4, "Cross did not reconnect to the restored road"
     upper = rt.CityTraffic_Road()
     rt.addModifier(junction,upper)
     upper.Strip_Width = 120
@@ -126,11 +138,43 @@ try:
     mixed = capture("road-above-cross")
     assert sum(has_line(mixed,x,y) != has_line(allowed,x,y)
                for x in range(-150,900,20) for y in range(-650,700,20))>40, "upper Road ignored the Cross"
+    import pymxs
+    with pymxs.animate(True), pymxs.attime(5):
+        mod.Strip_Width = 580
+    for frame in (0,2,5,10):
+        rt.sliderTime = frame
+        image = capture(f"animated-width-{frame}")
+        assert has_line(image,-1800,360) and not has_line(image,-1800,580), "animated viewport width"
+    assert mod.Strip_Width == 580, "the viewport must preserve the authored width controller"
+    rt.sliderTime = 0
+    for guide_node in (node,side,junction):
+        rt.hide(guide_node)
+    bus = rt.BusStop()
+    bus.Width, bus.Length = 400,1000
+    bus.wirecolor = rt.color(200,200,200)
+    for sign in (1,-1):
+        bus.reverse = sign < 0
+        image = capture(f"bus-approach-{sign}")
+        assert all(has_line(image,sign*x,y) for x,y in ((200,900),(200,-900),(400,200),(0,1000)))
+        assert not has_line(image,-sign*200,900), "bus taper on the wrong side"
+    rt.hide(bus)
+    parking = rt.Parking()
+    parking.Width, parking.Length = 400,1000
+    parking.wirecolor = rt.color(200,200,200)
+    for sign in (1,-1):
+        parking.Access_Angle = sign*45
+        image = capture(f"parking-approach-{sign}")
+        assert all(has_line(image,sign*x,y) for x,y in ((317,-783),(34,-1066)))
+        assert not has_line(image,-sign*317,-783), "parking approach on the wrong side"
+    parking.Access_Angle = 0
+    assert not has_line(capture("parking-straight"),317,-783), "zero access angle retained the arc"
     report["traces"] = []
     for reverse_direction in (False, True):
         rt.resetMaxFile(rt.Name("noPrompt"))
         rt.frameRate = 25
-        path = make_spline([(0,-15000,0),(0,15000,0)])
+        path = make_spline([(-900,-15000,0),(-900,15000,0)])
+        path.pos = xyz(600,0,0)
+        path.objectOffsetPos = xyz(300,0,0)
         road = rt.CityTraffic_Road()
         rt.addModifier(path,road)
         road.Strip_Width = 580

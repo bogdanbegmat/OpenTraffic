@@ -22,6 +22,28 @@ struct FleetServiceArea {
     std::size_t roadIndex;
 };
 
+template<class Visitor>
+inline void VisitParkingApproach(float width,float length,float angleDegrees,Visitor&& visit) {
+    if (!std::isfinite(angleDegrees) || angleDegrees == 0.f) return;
+    const float halfLength = length * .5f;
+    const float halfWidth = width * .5f;
+    const float angle = std::clamp(angleDegrees, -90.f, 90.f) * .0174532924f;
+    const int segments = std::max(1, int(6.f * std::abs(angle)));
+    const float signedWidth = angle < 0.f ? -halfWidth : halfWidth;
+    const float centerX = 3.f * signedWidth;
+    const float rightRadius = angle < 0.f ? 4.f : 2.f;
+    const float leftRadius = angle < 0.f ? 2.f : 4.f;
+    const auto arcPoint = [&](int i, float radius) {
+        const float theta = (float(i) * angle) / float(segments);
+        const float x = -std::cos(theta) * signedWidth;
+        const float y = -std::sin(theta) * signedWidth;
+        return Point3(centerX + x * radius, -halfLength + y * radius, 0.f);
+    };
+    for (int i = 0; i < segments; ++i) {
+        visit(arcPoint(i,rightRadius),arcPoint(i+1,rightRadius),arcPoint(i,leftRadius),arcPoint(i+1,leftRadius));
+    }
+}
+
 inline void AppendFleetServiceStrips(std::vector<ct_reference_road::SpecialStrip>& output,
                                      const FleetServiceArea& area) {
     const auto emit = [&](const std::array<Point3, 4>& local, unsigned classes, float speedKmh,
@@ -56,23 +78,9 @@ inline void AppendFleetServiceStrips(std::vector<ct_reference_road::SpecialStrip
     }
 
     emit(rectangle(halfWidth, -halfWidth, -halfLength, halfLength), 1u, 10.f, false, true);
-    if (!std::isfinite(area.accessAngleDegrees) || area.accessAngleDegrees == 0.f) return;
-    const float angle = std::clamp(area.accessAngleDegrees, -90.f, 90.f) * .0174532924f;
-    const int segments = std::max(1, int(6.f * std::abs(angle)));
-    const float signedWidth = angle < 0.f ? -halfWidth : halfWidth;
-    const float centerX = 3.f * signedWidth;
-    const float rightRadius = angle < 0.f ? 4.f : 2.f;
-    const float leftRadius = angle < 0.f ? 2.f : 4.f;
-    const auto arcPoint = [&](int i, float radius) {
-        const float theta = (float(i) * angle) / float(segments);
-        const float x = -std::cos(theta) * signedWidth;
-        const float y = -std::sin(theta) * signedWidth;
-        return point(centerX + x * radius, -halfLength + y * radius);
-    };
-    for (int i = 0; i < segments; ++i) {
-        emit({arcPoint(i + 1, rightRadius), arcPoint(i, rightRadius),
-              arcPoint(i, leftRadius), arcPoint(i + 1, leftRadius)}, 1u, 10.f, false, false, 3.f);
-    }
+    VisitParkingApproach(area.width,area.length,area.accessAngleDegrees,[&](Point3 r0,Point3 r1,Point3 l0,Point3 l1) {
+        emit({r1,r0,l0,l1},1u,10.f,false,false,3.f);
+    });
 }
 
 } // namespace ct
