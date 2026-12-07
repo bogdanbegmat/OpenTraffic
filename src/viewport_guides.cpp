@@ -9,6 +9,7 @@
 #include <polyshp.h>
 #include <algorithm>
 #include <functional>
+#include <optional>
 #include <unordered_set>
 
 namespace ct {
@@ -17,6 +18,36 @@ using namespace ct_reference_road;
 
 std::unordered_set<Modifier*> layers;
 bool registered = false;
+bool notifying = false;
+std::optional<TimeValue> junctionTime;
+Modifier* pendingJunction = nullptr;
+
+void invalidateLayers(Kind kind) {
+    // Notifying a stacked modifier can reenter this function.
+    if (!registered || notifying) return;
+    notifying = true;
+    std::vector<AnimHandle> handles;
+    for (auto* mod : layers)
+        if (KindOf(mod)==kind) handles.push_back(Animatable::GetHandleByAnim(mod));
+    for (auto handle : handles) {
+        auto* mod=static_cast<Modifier*>(Animatable::GetAnimByHandle(handle));
+        if (layers.contains(mod)) mod->NotifyDependents(FOREVER,PART_GEOM|PART_TOPO,REFMSG_CHANGE);
+    }
+    notifying = false;
+}
+
+void finishJunctionPreview() {
+    if (!junctionTime) return;
+    junctionTime.reset();
+    invalidateLayers(Kind::Road);
+}
+
+struct GuideTimeChange final : TimeChangeCallback {
+    void TimeChanged(TimeValue t) override {
+        pendingJunction=nullptr;
+        if (junctionTime && t!=*junctionTime) finishJunctionPreview();
+    }
+} guideTimeChange;
 
 bool derived(SClass_ID id) {
     return id == GEN_DERIVOB_CLASS_ID || id == DERIVOB_CLASS_ID || id == WSM_DERIVOB_CLASS_ID;
@@ -248,12 +279,33 @@ void roadNodeChanged(void*,NotifyInfo* info) {
 }
 void roadStackChanged(void*,NotifyInfo* info) {
     auto* change=GetNotifyParam<NOTIFY_POST_MODIFIER_ADDED,NOTIFY_PRE_MODIFIER_DELETED>(info);
-    if (change && change->mod && layers.contains(change->mod) && KindOf(change->mod)==Kind::Road)
+    if (!change || !layers.contains(change->mod)) return;
+    if (KindOf(change->mod)==Kind::Road) {
         InvalidateCrossings();
+    } else if (info->intcode==NOTIFY_POST_MODIFIER_ADDED) {
+        // Applying Cross in an already-active stack keeps the lanes. Opening a newly
+        // attached Cross on a different node briefly reveals the authored road splines.
+        pendingJunction=change->node && !change->node->Selected() ? change->mod : nullptr;
+    } else if (pendingJunction==change->mod) {
+        pendingJunction=nullptr;
+    }
+}
+constexpr int sceneChangeEvents[]={NOTIFY_SYSTEM_POST_NEW,NOTIFY_SYSTEM_POST_RESET,NOTIFY_FILE_POST_OPEN};
+void sceneChanged(void*,NotifyInfo* info) {
+    if (info->intcode==NOTIFY_FILE_POST_OPEN) {
+        const auto* file=GetNotifyParam<NOTIFY_FILE_POST_OPEN>(info);
+        if (file && file->fileIOType!=IOTYPE_MAX) return;
+    }
+    pendingJunction=nullptr;
+    finishJunctionPreview();
 }
 void onMaxShutdown(void*, NotifyInfo*) {
     if (!registered) return;
     registered=false;
+    pendingJunction=nullptr;
+    junctionTime.reset();
+    GetCOREInterface()->UnRegisterTimeChangeCallback(&guideTimeChange);
+    for (int code : sceneChangeEvents) UnRegisterNotification(sceneChanged,nullptr,code);
     for (int code : roadNodeEvents) UnRegisterNotification(roadNodeChanged,nullptr,code);
     UnRegisterNotification(roadStackChanged,nullptr,NOTIFY_POST_MODIFIER_ADDED);
     UnRegisterNotification(roadStackChanged,nullptr,NOTIFY_PRE_MODIFIER_DELETED);
@@ -290,6 +342,12 @@ ShapeObject* GuideSource(INode* node,TimeValue t,Matrix3& tm) {
 
 void BuildGuideShape(Modifier* mod,ModContext& context,TimeValue t,ObjectState* os) {
     if (!os || !os->obj || !os->obj->IsShapeObject() || !Params(mod)) return;
+    // On attachment Max 2024 displays the incoming road spline until the first edit or time change.
+    if (KindOf(mod)==Kind::Road && junctionTime==t) {
+        Matrix3 identity=Matrix3::Identity;
+        os->ApplyTM(&identity,Interval(t,t));
+        return;
+    }
     auto* source=static_cast<ShapeObject*>(os->obj);
     const auto tm=os->GetTM()?*os->GetTM():Matrix3::Identity;
     const bool sampleGuide=source->ClassID()==linearShapeClassID && followsTrafficLayer(mod,context);
@@ -321,7 +379,7 @@ void BuildGuideShape(Modifier* mod,ModContext& context,TimeValue t,ObjectState* 
     output->shape.UpdateSels();
     output->shape.InvalidateGeomCache(FALSE);
     Interval valid=source->ChannelValidity(t,GEOM_CHAN_NUM)&source->ChannelValidity(t,TOPO_CHAN_NUM)&os->tmValid();
-    if (!layer.isRoad) valid&=Interval(t,t);
+    if (!layer.isRoad || junctionTime) valid&=Interval(t,t);
     for (auto channel : {GEOM_CHAN_NUM,TOPO_CHAN_NUM,TEXMAP_CHAN_NUM,MTL_CHAN_NUM,
                          SELECT_CHAN_NUM,SUBSEL_TYPE_CHAN_NUM,DISP_ATTRIB_CHAN_NUM})
         output->SetChannelValidity(channel,valid);
@@ -331,21 +389,24 @@ void BuildGuideShape(Modifier* mod,ModContext& context,TimeValue t,ObjectState* 
 
 void RegisterGuideLayer(Modifier* mod) { layers.insert(mod); }
 void InvalidateCrossings() {
-    // A Road can sit above a Cross or be shared between nodes.
-    static bool notifying=false;
-    if (!registered || notifying) return;
-    notifying=true;
-    std::vector<AnimHandle> crossings;
-    for (auto* mod : layers)
-        if (KindOf(mod)==Kind::Cross) crossings.push_back(Animatable::GetHandleByAnim(mod));
-    for (auto handle : crossings) {
-        auto* mod=static_cast<Modifier*>(Animatable::GetAnimByHandle(handle));
-        if (layers.contains(mod)) mod->NotifyDependents(FOREVER,PART_GEOM|PART_TOPO,REFMSG_CHANGE);
-    }
-    notifying=false;
+    invalidateLayers(Kind::Cross);
 }
-void UnregisterGuideLayer(Modifier* mod) { layers.erase(mod); }
+void JunctionPanelOpened(Modifier* mod) {
+    if (pendingJunction!=mod) return;
+    pendingJunction=nullptr;
+    junctionTime=GetCOREInterface()->GetTime();
+    invalidateLayers(Kind::Road);
+}
+void JunctionEdited() {
+    if (!notifying) finishJunctionPreview();
+}
+void UnregisterGuideLayer(Modifier* mod) {
+    if (pendingJunction==mod) pendingJunction=nullptr;
+    layers.erase(mod);
+}
 void RegisterGuideDisplay() {
+    GetCOREInterface()->RegisterTimeChangeCallback(&guideTimeChange);
+    for (int code : sceneChangeEvents) RegisterNotification(sceneChanged,nullptr,code);
     for (int code : roadNodeEvents) RegisterNotification(roadNodeChanged,nullptr,code);
     RegisterNotification(roadStackChanged,nullptr,NOTIFY_POST_MODIFIER_ADDED);
     RegisterNotification(roadStackChanged,nullptr,NOTIFY_PRE_MODIFIER_DELETED);

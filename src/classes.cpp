@@ -529,8 +529,10 @@ public:
     void ModifyObject(TimeValue t, ModContext& context, ObjectState* os, INode*) override {
         BuildGuideShape(this,context,t,os);
     }
-    void NotifyInputChanged(const Interval&,PartID,RefMessage message,ModContext*) override {
-        if (Type()==Kind::Road && message==REFMSG_CHANGE) InvalidateCrossings();
+    void NotifyInputChanged(const Interval&,PartID part,RefMessage message,ModContext*) override {
+        if (message!=REFMSG_CHANGE) return;
+        if (Type()==Kind::Road) InvalidateCrossings();
+        else if (part & (PART_GEOM|PART_TOPO|PART_TM)) JunctionEdited();
     }
     void EnableMod() override { WSModifier::EnableMod(); if (Type()==Kind::Road) InvalidateCrossings(); }
     void DisableMod() override { WSModifier::DisableMod(); if (Type()==Kind::Road) InvalidateCrossings(); }
@@ -538,13 +540,17 @@ public:
     void DisableModInViews() override { WSModifier::DisableModInViews(); if (Type()==Kind::Road) InvalidateCrossings(); }
     RefResult NotifyRefChanged(const Interval& valid,RefTargetHandle origin,PartID& part,
                                RefMessage message,BOOL propagate) override {
-        if (Type()==Kind::Road && origin==block_ && message==REFMSG_CHANGE) InvalidateCrossings();
+        if (origin==block_ && message==REFMSG_CHANGE) {
+            if (Type()==Kind::Road) InvalidateCrossings();
+            else JunctionEdited();
+        }
         return Parameters::NotifyRefChanged(valid,origin,part,message,propagate);
     }
     CreateMouseCallBack* GetCreateMouseCallBack() override { return nullptr; }
     Interval LocalValidity(TimeValue) override { return FOREVER; }
     void BeginEditParams(IObjParam* ip, ULONG flags, Animatable* prev) override {
         descriptor_.BeginEditParams(ip, this, flags, prev);
+        if (Type()==Kind::Cross) JunctionPanelOpened(this);
     }
     void EndEditParams(IObjParam* ip, ULONG flags, Animatable* next) override {
         descriptor_.EndEditParams(ip, this, flags, next);

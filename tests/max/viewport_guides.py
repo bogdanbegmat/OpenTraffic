@@ -103,6 +103,7 @@ try:
     rt.unhide(node)
     rt.deleteModifier(node,upper)
     side = make_spline([(350,-2080,0),(350,1940,0)])
+    side.wirecolor = node.wirecolor
     second = rt.CityTraffic_Road()
     rt.addModifier(side,second)
     second.Strip_Width = 250
@@ -112,7 +113,36 @@ try:
     rt.updateShape(junction)
     junction.wirecolor = rt.color(200,200,200)
     cross = rt.CityTraffic_Cross()
+    rt.clearSelection()
     rt.addModifier(junction,cross)
+    rt.setCommandPanelTaskMode(rt.Name("modify"))
+    rt.select(junction)
+    rt.modPanel.setCurrentObject(cross,node=junction,ui=True)
+    def check_junction_roads(label, lanes):
+        image = capture(label)
+        assert has_line(image,-1800,0), label
+        assert all(has_line(image,-1800,y) == lanes for y in (360,-360,-720)), label
+        assert has_line(image,350,1450) and has_line(image,600,1450) == lanes, label
+
+    check_junction_roads("junction-just-added",False)
+    rt.sliderTime = 1
+    check_junction_roads("junction-next-frame",True)
+    rt.sliderTime = 0
+    check_junction_roads("junction-back-at-start",True)
+    rt.deleteModifier(junction,cross)
+    cross = rt.CityTraffic_Cross()
+    rt.clearSelection()
+    rt.addModifier(junction,cross)
+    rt.select(junction)
+    rt.modPanel.setCurrentObject(cross,node=junction,ui=True)
+    check_junction_roads("second-junction-just-added",False)
+    cross.Left_Turn = False
+    check_junction_roads("junction-edited-at-start",True)
+    cross.Left_Turn = True
+    rt.deleteModifier(junction,cross)
+    cross = rt.CityTraffic_Cross()
+    rt.modPanel.addModToSelection(cross)
+    check_junction_roads("junction-added-from-active-panel",True)
     rt.clearSelection()
     allowed = capture("junction-turns")
     assert not has_line(allowed,710,750), "the source polygon leaks through the active Cross"
