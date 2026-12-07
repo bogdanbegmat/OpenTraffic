@@ -33,6 +33,7 @@ The 2027 example produces `build/max2027/Release/OpenTraffic2027.dlo`. Set `$yea
 ctest --test-dir "build/max$year" -C Release --output-on-failure
 py -3 tests/max/run.py "build/max$year/Release/OpenTraffic$year.dlo" fresh --max-year $year
 py -3 tests/max/run.py "build/max$year/Release/OpenTraffic$year.dlo" bake_test --max-year $year
+py -3 tests/max/run.py "build/max$year/Release/OpenTraffic$year.dlo" viewport_guides --max-year $year
 ```
 
 The C++ tests cover driving, vehicle stops, and the motion cache. To build just those tests without the 3ds Max SDK, configure with `-DOPENTRAFFIC_BUILD_PLUGIN=OFF` in a separate build directory. The Max tests create their own scenes under a disposable profile and print where to find their logs and measurements.
@@ -43,7 +44,7 @@ To check an original CityTraffic scene, run the same Max test command with `impo
 
 Set the project version and supported Max releases in [release.json](release.json). To add a Max year, enter the year and its SDK `MAX_RELEASE` value, then install the matching Max and SDK. The build rejects SDKs for a different year.
 
-With Git and Python 3.10 or later installed, commit the release source and run `py -3 tools/release.py`. The command runs the standalone tests and the Max authoring and bake tests for each target, then writes one DLO per year in `dist/v<version>`. It keeps test receipts and checksums with the local build.
+With Git and Python 3.10 or later installed, commit the release source and run `py -3 tools/release.py`. The command runs the standalone tests and checks authoring, baking and viewport guides in each Max version, then writes one DLO per year in `dist/v<version>`. It keeps test receipts and checksums with the local build.
 
 Copy the verified DLOs to `dist/dlo/` and commit the updated binaries. Attach the DLOs to the [GitHub release](https://docs.github.com/en/repositories/releasing-projects-on-github/about-releases) for the version tag.
 

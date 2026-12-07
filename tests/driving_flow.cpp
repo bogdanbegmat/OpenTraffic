@@ -22,13 +22,13 @@ struct Fixture {
 
     void road(double x,double from,double to,double speed=12,unsigned classes=allClasses,bool reverse=false) {
         roads.push_back({unsigned(points.size()),2,1,0,classes,reverse ? CT_ROAD_REVERSE : 0u,
-            laneWidth,(reverse ? .5 : -.5)*laneWidth,speed});
+            laneWidth,laneWidth*.5,speed});
         points.push_back({x,from,0});
         points.push_back({x,to,0});
     }
 
     void circle(double radius) {
-        roads.push_back({unsigned(points.size()),128,1,0,allClasses,CT_ROAD_CLOSED,laneWidth,-laneWidth*.5,12});
+        roads.push_back({unsigned(points.size()),128,1,0,allClasses,CT_ROAD_CLOSED,laneWidth,laneWidth*.5,12});
         for (int i=0;i<128;++i) {
             const auto theta=i*2*std::numbers::pi/128;
             points.push_back({radius*std::cos(theta),radius*std::sin(theta),0});
@@ -37,7 +37,7 @@ struct Fixture {
 
     void seamLoop() {
         points={{0,0,0},{0,20,0},{-20,25,0},{-30,20,0},{-30,-20,0},{-20,-25,0},{0,-20,0}};
-        roads.push_back({0,unsigned(points.size()),1,0,allClasses,CT_ROAD_CLOSED,laneWidth,-laneWidth*.5,12});
+        roads.push_back({0,unsigned(points.size()),1,0,allClasses,CT_ROAD_CLOSED,laneWidth,laneWidth*.5,12});
     }
 
     void vehicle(double x,double y,double speed=15,unsigned type=CT_CAR,double acceleration=3) {
@@ -109,6 +109,23 @@ double peak(const std::vector<CtPose>& poses,double from,double to) {
     return speed;
 }
 
+void testShiftedRoadDirection() {
+    for (const int direction : {-1,1}) {
+        Fixture fixture;
+        fixture.road(0,-100,100,12,allClasses,direction < 0);
+        fixture.roads[0].width=5.8;
+        fixture.roads[0].shift=4.2;
+        // A northbound spline shifts west. The first forward lane is half a width east of it.
+        constexpr double expectedX=-1.3;
+        fixture.vehicle(expectedX,0);
+        fixture.vehicles[0].forward={0,double(direction),0};
+        const auto poses=fixture.simulate(3).front();
+        for (const CtPose& pose : poses)
+            check(std::abs(pose.position.x-expectedX)<.01,"Traffic departed from the displayed lane");
+        check(poses.back().position.y*direction>4,"Reverse did not change travel along the lane");
+    }
+}
+
 void testMerge() {
     Fixture fixture;
     fixture.road(0,-50,30);
@@ -131,7 +148,7 @@ void testMerge() {
     fixture.roads.back().shift=laneWidth*.5;
     check(fixture.simulate(16)[0].back().position.y<30,"Car changed lane into oncoming traffic");
     fixture.roads.back().flags=0;
-    fixture.roads.back().shift=3.5-laneWidth*.5;
+    fixture.roads.back().shift=laneWidth*.5-3.5;
     fixture.points[2].x=fixture.points[3].x=0;
     const auto copied=fixture.simulate(16)[0];
     check(std::any_of(copied.begin(),copied.end(),[](const CtPose& p){return p.position.x>3.4 && p.position.y<24;}) &&
@@ -190,7 +207,7 @@ void testClosedSeamPlacement() {
     fixture.seamLoop();
     for (const int direction : {1,-1}) {
         fixture.roads[0].flags=CT_ROAD_CLOSED|(direction<0 ? CT_ROAD_REVERSE : 0u);
-        fixture.roads[0].shift=-direction*laneWidth*.5;
+        fixture.roads[0].shift=laneWidth*.5;
         fixture.vehicles.clear();
         fixture.vehicle(0,0,8,CT_TRUCK);
         fixture.vehicles[0].forward={0,double(direction),0};
@@ -370,6 +387,7 @@ void testParkingAngles() {
 
 int main() {
     try {
+        testShiftedRoadDirection();
         testMerge();
         testPassing();
         testClosedLanes();

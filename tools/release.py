@@ -12,7 +12,7 @@ import tempfile
 
 
 ROOT = Path(__file__).resolve().parents[1]
-MAX_TESTS = ("fresh", "bake_test")
+MAX_TESTS = ("fresh", "bake_test", "viewport_guides")
 
 
 def git(*args):

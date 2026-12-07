@@ -15,7 +15,7 @@ def main():
     targets = json.loads(spec.read_text(encoding="utf-8"))["max"]
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("plugin", type=Path)
-    parser.add_argument("case", choices=("fresh", "bake_test", "imported_surface"))
+    parser.add_argument("case", choices=("fresh", "bake_test", "imported_surface", "viewport_guides"))
     parser.add_argument("--scene", type=Path, help="Original CityTraffic scene for imported_surface")
     parser.add_argument("--surface", help="Driving surface node name in that scene")
     parser.add_argument("--max-year", choices=sorted(targets), required=True)

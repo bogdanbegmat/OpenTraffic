@@ -28,7 +28,7 @@ if(OPENTRAFFIC_BUILD_PLUGIN)
         src/plugin.cpp src/utility.rc
         src/scene.cpp src/driving.cpp src/vehicle_dynamics.cpp src/road_model.cpp
         src/suspension.cpp src/fleet_interactions.cpp src/classes.cpp src/classes.rc
-        src/vendor_motion.cpp src/bake.cpp src/bake.rc)
+        src/vendor_motion.cpp src/bake.cpp src/bake.rc src/viewport_guides.cpp)
     target_compile_features(OpenTraffic PRIVATE cxx_std_20)
     target_compile_definitions(OpenTraffic PRIVATE UNICODE _UNICODE NOMINMAX WIN32_LEAN_AND_MEAN
         CT_EXPORT_DRIVING _USE_MATH_DEFINES)

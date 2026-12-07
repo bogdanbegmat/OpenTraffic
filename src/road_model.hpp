@@ -38,6 +38,21 @@ struct Crossing {
     float speedKmh{-1.f};
 };
 
+Vec3 LaneOffset(Vec3 incoming, Vec3 outgoing, float width);
+
+struct CrossingPortal {
+    Vec3 point, forward, lateral;
+    unsigned lanes, classes;
+};
+using TurnEdge = std::array<Vec3, 33>;
+
+class CrossingVisitor {
+public:
+    virtual void portal(const CrossingPortal&) {}
+    virtual void turn(const TurnEdge& right, const TurnEdge& left, unsigned classes) = 0;
+};
+void VisitCrossing(const Crossing& crossing, std::span<const Road> roads, CrossingVisitor& visitor);
+
 struct SpecialStrip {
     std::array<Vec3, 4> corners;
     unsigned classes;

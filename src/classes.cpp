@@ -1,6 +1,6 @@
 #include "classes.h"
 #include "class_resources.h"
-#include "driving.hpp"
+#include "viewport_guides.h"
 #include "part_cache.h"
 #include "vehicle_dynamics.h"
 #include "vendor_motion.h"
@@ -19,6 +19,7 @@
 #include <cstdint>
 #include <limits>
 #include <new>
+#include <numbers>
 #include <optional>
 #include <span>
 
@@ -516,13 +517,20 @@ public:
         if (!loading && Type() == Kind::Road) {
             for (int i = 0; i < 3; ++i) block_->SetValue(road::EnabledClasses, 0, TRUE, i);
         }
+        RegisterGuideLayer(this);
     }
+    ~RoadModifier() override { UnregisterGuideLayer(this); }
 
     const MCHAR* GetObjectName(bool) const override { return Name(); }
     Class_ID InputType() override { return Class_ID(GENERIC_SHAPE_CLASS_ID, 0); }
     ChannelMask ChannelsUsed() override { return GEOM_CHANNEL | TOPO_CHANNEL; }
     ChannelMask ChannelsChanged() override { return {}; }
     void ModifyObject(TimeValue, ModContext&, ObjectState*, INode*) override {}
+    RefResult NotifyRefChanged(const Interval& valid, RefTargetHandle origin, PartID& part,
+                               RefMessage message, BOOL propagate) override {
+        if (message == REFMSG_CHANGE && origin == block_) InvalidateGuideDisplay();
+        return Parameters::NotifyRefChanged(valid, origin, part, message, propagate);
+    }
     CreateMouseCallBack* GetCreateMouseCallBack() override { return nullptr; }
     Interval LocalValidity(TimeValue) override { return FOREVER; }
     void BeginEditParams(IObjParam* ip, ULONG flags, Animatable* prev) override {
@@ -536,7 +544,6 @@ public:
         CloneParams(copy, remap);
         return copy;
     }
-    int Display(TimeValue t, INode* node, ViewExp* view, int, ModContext*) override;
 };
 
 class PlaceHelper final : public CreateMouseCallBack {
@@ -879,6 +886,32 @@ Point3 TrafficHelper::Size(TimeValue t) const {
 
 constexpr float kSignalHeight = 2.3f;
 
+void DirectionMark(GraphicsWindow& window, Point3 tip, Point3 forward, float depth, float halfWidth) {
+    const Point3 base = tip - forward * depth;
+    const Point3 side(forward.y, -forward.x, 0.f);
+    Point3 mark[4] = {base - side * halfWidth, tip, base + side * halfWidth};
+    window.polyline(3,mark,nullptr,nullptr,FALSE,nullptr);
+}
+
+void SignalLamp(GraphicsWindow& window, Point3 center, float radius, bool green) {
+    const Point3 color = green ? Point3(.09f,1.f,.12f) : Point3(1.f,.06f,.04f);
+    window.setColor(LINE_COLOR,color);
+    constexpr int segments=24;
+    Point3 rim[segments+1];
+    for (int i=0;i<segments;++i) {
+        const float angle=2.f*std::numbers::pi_v<float>*float(i)/segments;
+        rim[i]=center+Point3(radius*std::cos(angle),0.f,radius*std::sin(angle));
+    }
+    window.polyline(segments,rim,nullptr,nullptr,TRUE,nullptr);
+    // Chords keep the active lamp readable in both wireframe and shaded viewports.
+    for (int i=-11;i<=11;++i) {
+        const float z=radius*float(i)/12.f;
+        const float half=std::sqrt(std::max(0.f,radius*radius-z*z));
+        Point3 chord[3]={center+Point3(-half,0.f,z),center+Point3(half,0.f,z)};
+        window.polyline(2,chord,nullptr,nullptr,FALSE,nullptr);
+    }
+}
+
 void TrafficHelper::GetLocalBoundBox(TimeValue t, INode*, ViewExp*, Box3& bounds) {
     const Point3 size = Size(t);
     Point3 center;
@@ -899,9 +932,41 @@ void TrafficHelper::DrawShape(TimeValue t, INode* node, GraphicsWindow& window) 
     ControlFootprint(Type(), size.x, size.y, center, width, length);
     const float x = width * .5f;
     const float y = length * .5f;
-    Point3 footprint[] = {center + Point3(-x, -y, 0.0f), center + Point3(x, -y, 0.0f),
+    // GraphicsWindow may write one extra vertex while clipping a polyline.
+    Point3 footprint[5] = {center + Point3(-x, -y, 0.0f), center + Point3(x, -y, 0.0f),
                           center + Point3(x, y, 0.0f), center + Point3(-x, y, 0.0f)};
     window.polyline(4, footprint, nullptr, nullptr, TRUE, nullptr);
+    const float markSize=std::min(x,y);
+    const Point3 forward(0.f,1.f,0.f);
+    if (Type()==Kind::Vehicle) {
+        DirectionMark(window,center+Point3(0.f,.67f*y,size.z),forward,.5f*markSize,.46f*markSize);
+    } else if (Type()==Kind::Obstacle) {
+        Point3 first[3]={footprint[0],footprint[2]};
+        Point3 second[3]={footprint[1],footprint[3]};
+        window.polyline(2,first,nullptr,nullptr,FALSE,nullptr);
+        window.polyline(2,second,nullptr,nullptr,FALSE,nullptr);
+    } else if (Type()==Kind::Parking && block_) {
+        const float angle=block_->GetFloat(helper::AccessAngle,t)*std::numbers::pi_v<float>/180.f;
+        const Point3 entry(std::sin(angle),std::cos(angle),0.f);
+        DirectionMark(window,center+entry*(.78f*markSize),entry,.4f*markSize,.34f*markSize);
+        const float h=.45f*markSize;
+        const auto start=center+Point3(-.25f*h,-.45f*markSize,0.f);
+        Point3 sign[8]={start,start+Point3(0.f,2*h,0.f),start+Point3(h,2*h,0.f),
+            start+Point3(1.3f*h,1.7f*h,0.f),start+Point3(1.3f*h,1.35f*h,0.f),
+            start+Point3(h,1.1f*h,0.f),start+Point3(0.f,1.1f*h,0.f)};
+        window.polyline(7,sign,nullptr,nullptr,FALSE,nullptr);
+    } else if (Type()==Kind::StopLine || Type()==Kind::SpeedLimiter || Type()==Kind::TrafficLight) {
+        DirectionMark(window,center+forward*(.65f*y),forward,.32f*markSize,.38f*markSize);
+        if (Type()==Kind::StopLine) {
+            Point3 bar[3]={center+Point3(-x,-.45f*y,0.f),center+Point3(x,-.45f*y,0.f)};
+            window.polyline(2,bar,nullptr,nullptr,FALSE,nullptr);
+            window.text(&center,_M("STOP"));
+        } else if (Type()==Kind::SpeedLimiter && block_) {
+            wchar_t label[48];
+            swprintf_s(label,L"%.1f km/h",double(block_->GetFloat(helper::Speed,t)));
+            window.text(&center,label);
+        }
+    }
     if (Type() == Kind::BusStop) {
         const float direction = block_ && block_->GetInt(helper::Reverse, t) ? -1.0f : 1.0f;
         const float extension = 2 * width;
@@ -910,8 +975,8 @@ void TrafficHelper::DrawShape(TimeValue t, INode* node, GraphicsWindow& window) 
             const float endY = side * (y + extension);
             const float tip = side == direction ? endY : edge;
             const float shoulder = tip - direction * width * .65f;
-            Point3 shaft[] = {center + Point3(0.0f, edge, 0.0f), center + Point3(0.0f, endY, 0.0f)};
-            Point3 arrow[] = {center + Point3(-x * .55f, shoulder, 0.0f),
+            Point3 shaft[3] = {center + Point3(0.0f, edge, 0.0f), center + Point3(0.0f, endY, 0.0f)};
+            Point3 arrow[4] = {center + Point3(-x * .55f, shoulder, 0.0f),
                               center + Point3(0.0f, tip, 0.0f),
                               center + Point3(x * .55f, shoulder, 0.0f)};
             window.polyline(2, shaft, nullptr, nullptr, FALSE, nullptr);
@@ -921,18 +986,19 @@ void TrafficHelper::DrawShape(TimeValue t, INode* node, GraphicsWindow& window) 
     if (Type() == Kind::TrafficLight) {
         const float top = size.x * kSignalHeight;
         const float bottom = top * .56f;
-        const float head = x * .2f;
-        Point3 post[] = {{0.0f, 0.0f, 0.0f}, {0.0f, 0.0f, bottom}};
-        Point3 headFrame[] = {{-head, 0.0f, bottom}, {head, 0.0f, bottom},
+        const float head = std::min(x*.45f,(top-bottom)*.5f);
+        Point3 post[3] = {{0.0f, 0.0f, 0.0f}, {0.0f, 0.0f, bottom}};
+        Point3 headFrame[5] = {{-head, 0.0f, bottom}, {head, 0.0f, bottom},
                               {head, 0.0f, top}, {-head, 0.0f, top}};
         window.polyline(2, post, nullptr, nullptr, FALSE, nullptr);
         window.polyline(4, headFrame, nullptr, nullptr, TRUE, nullptr);
+        if (block_) SignalLamp(window,Point3(0.f,0.f,(top+bottom)*.5f),head*.8f,SignalGreenAt(block_,t));
     }
     if (size.z > 0.0f) {
-        Point3 roof[] = {{-x, -y, size.z}, {x, -y, size.z}, {x, y, size.z}, {-x, y, size.z}};
+        Point3 roof[5] = {{-x, -y, size.z}, {x, -y, size.z}, {x, y, size.z}, {-x, y, size.z}};
         window.polyline(4, roof, nullptr, nullptr, TRUE, nullptr);
         for (int i = 0; i < 4; ++i) {
-            Point3 upright[] = {footprint[i], roof[i]};
+            Point3 upright[3] = {footprint[i], roof[i]};
             window.polyline(2, upright, nullptr, nullptr, FALSE, nullptr);
         }
     }
@@ -947,6 +1013,7 @@ int TrafficHelper::Display(TimeValue t, INode* node, ViewExp* view, int) {
         color = SignalGreenAt(block_,t) ? Point3(.22f, .8f, .5f) : Point3(.95f, .24f, .19f);
     }
     window->setColor(LINE_COLOR, color);
+    window->setColor(TEXT_COLOR, color);
     DrawShape(t, node, *window);
     return 0;
 }
@@ -1041,61 +1108,6 @@ IOResult TrafficHelper::Save(ISave* save) {
         if (!okay) return IO_ERROR;
     }
     return IO_OK;
-}
-
-int RoadModifier::Display(TimeValue t, INode* node, ViewExp* view, int, ModContext*) {
-    if (!node->Selected() || !block_ || !view || !view->IsAlive()) return 0;
-    GraphicsWindow* window = view->getGW();
-    if (!window) return 0;
-    Object* object = node->EvalWorldState(t).obj;
-    if (!object || object->SuperClassID() != SHAPE_CLASS_ID) return 0;
-    auto* shape = static_cast<ShapeObject*>(object);
-    Matrix3 identity;
-    window->setTransform(identity);
-    const Matrix3 tm = node->GetObjTMAfterWSM(t);
-    const bool road = Type() == Kind::Road;
-    const float metre = UnitsPerMetre();
-    const float width = road ? block_->GetFloat(road::LaneWidth, t) : .2f * metre;
-    const float shift = road ? block_->GetFloat(road::Shift, t) : 0.0f;
-    const int forward = road ? std::clamp(block_->GetInt(road::Forward, t), 0, 32) : 1;
-    const int backward = road ? std::clamp(block_->GetInt(road::Backward, t), 0, 32) : 1;
-    const bool reverse = road && block_->GetInt(road::Reverse, t);
-    const int curveCount = shape->NumberOfCurves(t);
-    for (int i = 0; i < curveCount; ++i) {
-        const float sections = shape->LengthOfCurve(t, i) / (3.0f * metre);
-        if (!std::isfinite(sections) || sections <= 0.0f) continue;
-        const int samples = static_cast<int>(std::clamp(sections, 12.0f, 360.0f));
-        std::vector<Point3> centers(samples + 1), sides(samples + 1), edge(samples + 1);
-        for (int j = 0; j <= samples; ++j) {
-            const float p = static_cast<float>(j) / samples;
-            const Point3 tangent = VectorTransform(tm, shape->TangentCurve3D(t, i, p, PARAM_NORMALIZED));
-            const Point3 right(tangent.y, -tangent.x, 0.0f);
-            sides[j] = LengthSquared(right) > 1e-10f ? Normalize(right) : Point3(0.0f, 0.0f, 0.0f);
-            centers[j] = shape->InterpCurve3D(t, i, p, PARAM_NORMALIZED) * tm + Point3(0.0f, 0.0f, .04f * metre);
-        }
-        for (int lane = -backward; lane <= forward; ++lane) {
-            const float offset = static_cast<float>(ct_lane::offset(shift, width, lane, reverse));
-            for (int j = 0; j <= samples; ++j) edge[j] = centers[j] + sides[j] * offset;
-            const Point3 color = !road ? Point3(1.0f, .67f, .23f)
-                : lane < 0 ? Point3(.26f, .61f, .92f) : Point3(.26f, .82f, .6f);
-            window->setColor(LINE_COLOR, color);
-            window->polyline(samples + 1, edge.data(), nullptr, nullptr, FALSE, nullptr);
-        }
-        if (!road) continue;
-        for (int lane = -backward; lane < forward; ++lane) {
-            const float offset = static_cast<float>(ct_lane::offset(shift, width, lane + .5, reverse));
-            const float direction = static_cast<float>(ct_lane::direction(lane, reverse));
-            window->setColor(LINE_COLOR, lane < 0 ? Point3(.26f, .61f, .92f) : Point3(.26f, .82f, .6f));
-            for (int j = 4; j < samples; j += 12) {
-                const Point3 center = centers[j] + sides[j] * offset;
-                const Point3 tangent(-sides[j].y, sides[j].x, 0.0f);
-                Point3 arrow[] = {center - sides[j] * (.16f * width),
-                    center + tangent * (.8f * metre * direction), center + sides[j] * (.16f * width)};
-                window->polyline(3, arrow, nullptr, nullptr, FALSE, nullptr);
-            }
-        }
-    }
-    return 0;
 }
 
 struct FallbackBinding {

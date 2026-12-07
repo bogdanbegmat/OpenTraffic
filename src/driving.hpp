@@ -20,9 +20,9 @@ enum : std::uint32_t { CT_REVERSE_CONTROL = 1, CT_ANIMATED_SIGNAL = 2 };
 enum : std::uint32_t { CT_DRIVING = 0, CT_WAITING = 1, CT_DWELLING = 2, CT_PARKED = 3 };
 
 namespace ct_lane {
-// The shifted spline divides forward and backward strips. Offsets are measured toward the original right.
-constexpr double offset(double shift,double width,double units,bool reverse) {
-    return shift+(reverse ? -units : units)*width;
+// Shift is measured to the spline's left. Forward strip indices increase to its right.
+constexpr double leftOffset(double shift,double width,double units) {
+    return shift-units*width;
 }
 constexpr int direction(int strip,bool reverse) {
     return (strip<0 ? -1 : 1)*(reverse ? -1 : 1);

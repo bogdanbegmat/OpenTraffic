@@ -81,11 +81,6 @@ Vec3 edgeIntersection(Vec3 start, Vec3 end, Vec3 edgeStart, Vec3 edgeEnd)
     return start * (1.f - t) + end * t;
 }
 
-struct CrossingPortal {
-    Vec3 point, forward, lateral;
-    unsigned lanes, classes;
-};
-
 std::array<Vec3, 33> crossingCurve(Vec3 a, Vec3 b, Vec3 from, Vec3 to)
 {
     const float handle = maxPoint(b - a).Length() * .4f;
@@ -100,6 +95,11 @@ std::array<Vec3, 33> crossingCurve(Vec3 a, Vec3 b, Vec3 from, Vec3 to)
 }
 
 } // namespace
+
+Vec3 LaneOffset(Vec3 incoming, Vec3 outgoing, float width)
+{
+    return stripOffset(incoming, outgoing, width);
+}
 
 struct Network::SpawnBlocker {
     Matrix3 inverse;
@@ -260,13 +260,12 @@ void Network::addStrip(const std::array<Vec3, 4>& corners, float speed, unsigned
     allowedClasses_ |= classes;
 }
 
-void Network::add(const Crossing& crossing, std::span<const Road> roads)
+void VisitCrossing(const Crossing& crossing, std::span<const Road> roads, CrossingVisitor& visitor)
 {
-    if (!crossing.points || crossing.count < 2 || !(crossing.left || crossing.right))
+    if (!crossing.points || crossing.count < 2)
         return;
     const auto pointCount = usablePointCount(crossing.points, crossing.count, crossing.closed);
     const auto edgeCount = crossing.closed ? pointCount : pointCount - 1;
-    const float limit = speedLimit(crossing.speed, crossing.speedKmh);
     std::vector<CrossingPortal> portals;
     for (std::size_t i = 0; i < edgeCount; ++i) {
         const Vec3 edgeStart = crossing.points[i], edgeEnd = crossing.points[(i + 1) % pointCount];
@@ -295,6 +294,8 @@ void Network::add(const Crossing& crossing, std::span<const Road> roads)
             }
         }
     }
+    for (const auto& portal : portals) visitor.portal(portal);
+    if (!(crossing.left || crossing.right)) return;
     for (const auto& from : portals) {
         for (const auto& to : portals) {
             const Vec3 delta = to.point - from.point;
@@ -306,11 +307,24 @@ void Network::add(const Crossing& crossing, std::span<const Road> roads)
             const auto right = crossingCurve(from.point, to.point, from.forward, to.forward);
             const auto left = crossingCurve(from.point + from.lateral * float(from.lanes),
                 to.point + to.lateral * float(to.lanes), from.forward, to.forward);
-            for (std::size_t s = 0; s + 1 < right.size(); ++s)
-                addStrip({right[s], right[s + 1], left[s + 1], left[s]}, limit,
-                         from.classes & to.classes);
+            visitor.turn(right, left, from.classes & to.classes);
         }
     }
+}
+
+void Network::add(const Crossing& crossing, std::span<const Road> roads)
+{
+    if (!(crossing.left || crossing.right)) return;
+    struct Builder final : CrossingVisitor {
+        Network& network;
+        float speed;
+        Builder(Network& network, float speed) : network(network), speed(speed) {}
+        void turn(const TurnEdge& right, const TurnEdge& left, unsigned classes) override {
+            for (std::size_t s = 0; s + 1 < right.size(); ++s)
+                network.addStrip({right[s], right[s + 1], left[s + 1], left[s]}, speed, classes);
+        }
+    } builder(*this, speedLimit(crossing.speed, crossing.speedKmh));
+    VisitCrossing(crossing, roads, builder);
 }
 
 bool Network::Strip::intersects(Bounds box) const

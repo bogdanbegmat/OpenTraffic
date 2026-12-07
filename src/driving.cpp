@@ -434,8 +434,8 @@ private:
         for (int i=0; i<n; ++i) {
             const int strip=int(spec.forwardLanes)-1-i;
             const int travel=ct_lane::direction(strip,reverse);
-            const auto shift=ct_lane::offset(spec.shift,spec.width,strip+.5,reverse);
-            auto offset=[&](double u) { return road.path.at(u)-left(road.path.direction(u))*shift; };
+            const auto shift=ct_lane::leftOffset(spec.shift,spec.width,strip+.5);
+            auto offset=[&](double u) { return road.path.at(u)+left(road.path.direction(u))*shift; };
             Lane lane{{},index,travel,i,travel>0 ? from : to,travel>0 ? to : from,spec.speed,spec.width,spec.classes,{},{}};
             const auto append=[&](double low,double high) {
                 if (high<=low) return;

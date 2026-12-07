@@ -1,4 +1,5 @@
 #include "bake.h"
+#include "viewport_guides.h"
 #include "classes.h"
 #include "scene.h"
 #include "resources.h"
@@ -167,6 +168,8 @@ BOOL WINAPI DllMain(HINSTANCE dll, DWORD reason, LPVOID) {
     return TRUE;
 }
 #define EXPORT extern "C" __declspec(dllexport)
+EXPORT int LibInitialize() { ct::RegisterGuideDisplay(); return TRUE; }
+EXPORT int LibShutdown() { ct::UnregisterGuideDisplay(); return TRUE; }
 EXPORT const MCHAR* LibDescription() { return OPENTRAFFIC_DESCRIPTION_WIDE; }
 EXPORT ULONG LibVersion() { return VERSION_3DSMAX; }
 EXPORT int LibNumberClasses() { return ct::ClassCount()+1; }
