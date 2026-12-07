@@ -4,7 +4,7 @@ OpenTraffic is an independent reimplementation of CityTraffic for Autodesk 3ds M
 
 ## Install
 
-Choose `OpenTraffic2025.dlo` or `OpenTraffic2027.dlo` from [dist/dlo](dist/dlo) or the repository's **Releases** page. Close Max and place the DLO in the matching version's `Plugins` folder. If upgrading from a build named `CityTraffic.dlo`, remove that file from the folder first so Max loads a single copy. Open **OpenTraffic** from the **Utilities** panel. In release v1.2.7, the utility is listed as **CityTraffic2**.
+Download `OpenTraffic2025.dlo` for 3ds Max 2025 or `OpenTraffic2027.dlo` for 3ds Max 2027 from the [latest release](https://github.com/bogdanbegmat/OpenTraffic/releases/latest). Close Max and copy the DLO into that version’s `Plugins` folder. Restart Max and open **OpenTraffic** from the **Utilities** panel.
 
 ## Create and simulate traffic
 
@@ -49,4 +49,4 @@ Copy the verified DLOs to `dist/dlo/` and commit the updated binaries. Attach th
 
 ## License
 
-OpenTraffic on `main` uses the [MIT License](LICENSE). New DLOs include the license text in their Windows resources. The v1.2.7 downloads were released under the [Zero-Clause BSD license](https://github.com/bogdanbegmat/OpenTraffic/blob/v1.2.7/LICENSE).
+The current release uses the [MIT License](LICENSE). Both DLOs include the license text in their Windows resources.
